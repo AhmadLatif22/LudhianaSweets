@@ -38,6 +38,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // ---- Products: horizontal carousel ----
+  initProductCarousel(safe);
+
   // ---- FAQ accordion ----
   const FAQS = [
     { q: "How long does delivery take?", a: "Orders within Punjab typically arrive within 1-2 days. Other regions across Pakistan usually take 2-4 days depending on courier availability." },
@@ -79,3 +82,73 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Newsletter registration is temporarily unavailable. Please contact the store for updates.", true);
   });
 });
+
+/* --------------------------------------------------------------------------
+   Home page product carousel (horizontal scroll with snap + arrow buttons)
+   -------------------------------------------------------------------------- */
+async function initProductCarousel(safe) {
+  const track = document.getElementById("homeProductTrack");
+  const carousel = document.getElementById("homeCarousel");
+  const status = document.getElementById("homeProductStatus");
+  const prev = document.getElementById("carouselPrev");
+  const next = document.getElementById("carouselNext");
+  if (!track || !carousel) return;
+
+  function updateArrows() {
+    const overflow = track.scrollWidth > track.clientWidth + 4;
+    carousel.classList.toggle("no-overflow", !overflow);
+    prev.disabled = track.scrollLeft <= 8;
+    next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 8;
+  }
+
+  function scrollByCard(dir) {
+    const card = track.querySelector(".product-card");
+    const step = card ? card.offsetWidth + 20 : track.clientWidth * 0.8;
+    track.scrollBy({ left: dir * step, behavior: "smooth" });
+  }
+
+  function render() {
+    if (!PRODUCTS.length) {
+      carousel.hidden = true;
+      status.hidden = false;
+      status.textContent = "New sweets are on the way — check back soon.";
+      return;
+    }
+    status.hidden = true;
+    carousel.hidden = false;
+
+    track.innerHTML = PRODUCTS.map((p) => {
+      const hasPrices = p.prices && p.prices.length > 0;
+      const startingPrice = hasPrices ? Math.min(...p.prices.map((pr) => pr.price)) : null;
+      const thumb = p.images && p.images.length
+        ? `<img src="${safe(p.images[0])}" alt="${safe(p.name)}" loading="lazy" />`
+        : `<div class="no-image-placeholder">No image yet</div>`;
+      const rating = p.reviewCount > 0
+        ? `<div class="rating">${stars(p.rating)} <span style="color:rgba(74,44,29,.4)">(${p.reviewCount})</span></div>`
+        : "";
+
+      return `
+        <a class="product-card" href="product.html?slug=${encodeURIComponent(p.slug)}">
+          <div class="thumb">${thumb}</div>
+          <div class="body">
+            ${rating}
+            <h3>${safe(p.name)}</h3>
+            <p class="tagline">${safe(p.tagline)}</p>
+            <p class="price">${hasPrices ? "From " + formatPKR(startingPrice) : "Pricing coming soon"}</p>
+          </div>
+        </a>`;
+    }).join("");
+
+    track.scrollLeft = 0;
+    updateArrows();
+  }
+
+  prev.addEventListener("click", () => scrollByCard(-1));
+  next.addEventListener("click", () => scrollByCard(1));
+  track.addEventListener("scroll", updateArrows, { passive: true });
+  window.addEventListener("resize", updateArrows);
+
+  await loadProducts();
+  render();
+  subscribeToProductChanges(render); // updates live when admin edits products
+}

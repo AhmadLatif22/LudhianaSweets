@@ -1867,3 +1867,41 @@ input.input, textarea.input, select.input {
 /* The closed cart drawer's shadow was leaking onto the right edge of every page */
 .cart-drawer { box-shadow: none; visibility: hidden; transition: transform 0.35s ease, visibility 0s linear 0.35s; }
 .cart-drawer.open { box-shadow: -10px 0 40px rgba(0,0,0,0.2); visibility: visible; transition: transform 0.35s ease; }
+
+
+/* ---------- Home page: horizontal product carousel ---------- */
+.product-carousel { position: relative; }
+.product-track {
+  display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  padding: 8px 4px 28px; scroll-padding-left: 4px;
+}
+.product-track::-webkit-scrollbar { display: none; }
+.product-carousel.no-overflow .product-track { justify-content: center; }
+.product-track .product-card:nth-child(n) {
+  flex: 0 0 280px; scroll-snap-align: start; border-radius: 14px; display: block;
+}
+.product-track .thumb { aspect-ratio: 1 / 1; }
+.carousel-btn {
+  position: absolute; top: 38%; transform: translateY(-50%); z-index: 2;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(183,139,92,0.35);
+  background: rgba(255,253,248,0.95); color: var(--dark); font-size: 1.6rem; line-height: 1;
+  cursor: pointer; box-shadow: var(--shadow-card); transition: all 0.2s ease;
+  display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
+}
+.carousel-btn:hover:not(:disabled) { background: var(--gold); color: var(--dark); border-color: var(--gold); }
+.carousel-btn:disabled { opacity: 0.35; cursor: default; }
+.carousel-btn.prev { left: -22px; }
+.carousel-btn.next { right: -22px; }
+.product-carousel.no-overflow .carousel-btn { display: none; }
+.carousel-status { text-align: center; color: rgba(74,44,29,0.6); margin-bottom: 20px; }
+.carousel-more { text-align: center; margin-top: 8px; }
+@media (max-width: 1280px) {
+  .carousel-btn.prev { left: 4px; }
+  .carousel-btn.next { right: 4px; }
+}
+@media (max-width: 560px) {
+  .product-track { margin: 0 -20px; padding: 8px 20px 24px; scroll-padding-left: 20px; gap: 14px; }
+  .product-track .product-card:nth-child(n) { flex-basis: 72vw; max-width: 270px; }
+  .carousel-btn { display: none; }
+}

@@ -99,6 +99,25 @@
   <path d="M0,24 C150,4 300,44 450,24 C600,4 750,44 900,24 C1000,10 1100,38 1200,24" />
 </svg>
 
+<section class="section products-section" id="products">
+  <div class="container">
+    <div class="section-heading reveal">
+      <span class="eyebrow">Our Sweets</span>
+      <h2>Freshly Made, Ready to Order</h2>
+      <p>Swipe through our handcrafted sweets and pick your favourite.</p>
+    </div>
+    <div class="product-carousel reveal" id="homeCarousel" hidden>
+      <button type="button" class="carousel-btn prev" id="carouselPrev" aria-label="Previous products">&#8249;</button>
+      <div class="product-track" id="homeProductTrack" role="region" aria-label="Our sweets"></div>
+      <button type="button" class="carousel-btn next" id="carouselNext" aria-label="Next products">&#8250;</button>
+    </div>
+    <p class="carousel-status" id="homeProductStatus">Loading our sweets…</p>
+    <div class="carousel-more reveal">
+      <a href="shop.html" class="btn btn-outline">View All Products</a>
+    </div>
+  </div>
+</section>
+
 <section class="section">
   <div class="container">
     <div class="section-heading reveal">
@@ -230,6 +249,8 @@
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
 <script src="js/cart.js"></script>
 <script src="js/main.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-client.js"></script>
 <script src="js/products-data.js"></script>
 <script src="js/home.js"></script>
 </body>
