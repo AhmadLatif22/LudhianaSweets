@@ -16,6 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
 <link rel="stylesheet" href="css/reviews.css" />
+<link rel="stylesheet" href="css/storefront.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to content</a>
@@ -87,24 +88,14 @@
       </div>
     </div>
 
-    <div class="tabs reveal">
-      <div class="tab-buttons">
-        <button class="active" data-tab="ingredients">Ingredients</button>
-        <button data-tab="storage">Storage</button>
-        <button data-tab="delivery">Delivery</button>
-        <button data-tab="reviews">Reviews</button>
-      </div>
-      <div class="tab-panel active" id="tab-ingredients">
-        <ul class="ingredients-list" id="productIngredients"></ul>
-      </div>
-      <div class="tab-panel" id="tab-storage">
-        <p id="productStorage" style="max-width:640px;color:rgba(74,44,29,.75);"></p>
-      </div>
-      <div class="tab-panel" id="tab-delivery">
-        <p style="max-width:640px;color:rgba(74,44,29,.75);">Delivered fresh within 1-4 days depending on your city, in sealed insulated packaging. Cash on Delivery available nationwide, alongside card and mobile wallet payments.</p>
-      </div>
-      <div class="tab-panel" id="tab-reviews" style="max-width:640px;"></div>
+    <div class="tabs product-information">
+      <section class="tab-panel active"><h2>Product Description</h2><p id="productDescription"></p></section>
+      <section class="tab-panel active" id="tab-ingredients"><h2>Ingredients</h2><ul class="ingredients-list" id="productIngredients"></ul></section>
+      <section class="tab-panel active" id="tab-storage"><h2>Storage &amp; Care</h2><p id="productStorage"></p></section>
+      <section class="tab-panel active" id="tab-delivery"><h2>Delivery Information</h2><p>Delivered fresh within 1–4 days depending on your city. Cash on Delivery available.</p></section>
+      <section class="tab-panel active"><h2>Customer Reviews</h2><div id="tab-reviews"></div></section>
     </div>
+    <section class="related-section"><h2>You May Also Like</h2><div id="relatedProducts" class="related-grid"></div></section>
   </div>
 </section>
 
