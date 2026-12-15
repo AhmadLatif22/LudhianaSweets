@@ -3,7 +3,7 @@ import {sendWhatsApp,sendOrderEmail} from './_lib/notifications.js';
 export default async function handler(req,res) {
   if (!allowMethod(req,res)) return;
   try {
-    const {customer,items,billingAddress,paymentMethod,idempotencyKey,expectedTotal} = req.body || {};
+    const {customer,items,billingAddress,paymentMethod,idempotencyKey,expectedTotal,couponCode} = req.body || {};
     if (paymentMethod !== 'cod') return response(res,409,{error:'Online payment is not active yet. Select Cash on Delivery.'});
     if (!validUUID(idempotencyKey)) return response(res,400,{error:'Invalid checkout session; reload checkout.'});
     const trusted = cleanCustomer(customer), cart = cleanItems(items);
@@ -13,12 +13,13 @@ export default async function handler(req,res) {
       address:String(billingAddress.address||'').slice(0,250),city:String(billingAddress.city||'').slice(0,90),postalCode:String(billingAddress.postalCode||'').slice(0,15)
     } : {sameAsShipping:true};
     if (!billing.sameAsShipping && (!billing.firstName || !billing.lastName || billing.address.length < 6 || !billing.city)) throw new Error('Complete the billing address');
+    if (couponCode != null && (typeof couponCode !== 'string' || !/^[A-Za-z0-9_-]{0,40}$/.test(couponCode.trim()))) return response(res,400,{error:'Invalid coupon code.'});
     const supabase=db();
-    const {data,error}=await supabase.rpc('store_place_order',{p_items:cart,p_customer:trusted,p_billing:billing,p_payment_method:'cod',p_idempotency:idempotencyKey,p_expected_total:expectedTotal});
+    const {data,error}=await supabase.rpc('store_place_order',{p_items:cart,p_customer:trusted,p_billing:billing,p_payment_method:'cod',p_idempotency:idempotencyKey,p_expected_total:expectedTotal,p_coupon:couponCode?.trim().toUpperCase() || null});
     if (error) {
       const err = error.message || '';
       const status = /RATE_LIMITED/.test(err)?429:/OUT_OF_STOCK|PRODUCT_NOT_FOUND|PRICE_CHANGED/.test(err) ? 409 : 400;
-      return response(res,status,{error: /OUT_OF_STOCK/.test(err)?'An item is out of stock. Review your cart.':/PRODUCT_NOT_FOUND/.test(err)?'An item is no longer available.':/ORDER_TOO_LARGE/.test(err)?'Cart total exceeds the allowed amount.':/PRICE_CHANGED/.test(err)?'Prices changed while you were shopping. Please refresh the product page and update your cart.':/RATE_LIMITED/.test(err)?'Too many recent orders for this mobile number. Please contact the store.':'Order could not be placed. Check your cart and delivery details.'});
+      return response(res,status,{error: /INVALID_COUPON/.test(err)?'This coupon is invalid or no longer active.':/OUT_OF_STOCK/.test(err)?'An item is out of stock. Review your cart.':/PRODUCT_NOT_FOUND/.test(err)?'An item is no longer available.':/ORDER_TOO_LARGE/.test(err)?'Cart total exceeds the allowed amount.':/PRICE_CHANGED/.test(err)?'Prices changed while you were shopping. Please refresh the product page and update your cart.':/RATE_LIMITED/.test(err)?'Too many recent orders for this mobile number. Please contact the store.':'Order could not be placed. Check your cart and delivery details.'});
     }
     if (data.created) {
       const {data:order}=await supabase.from('orders').select('*').eq('order_number',data.orderNumber).single();
