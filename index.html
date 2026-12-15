@@ -45,6 +45,7 @@
   "sameAs": ["https://facebook.com", "https://instagram.com"]
 }
 </script>
+<link rel="stylesheet" href="css/storefront.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to content</a>
@@ -75,7 +76,7 @@
   </header>
 <main id="main-content">
 
-<section class="hero">
+<section class="hero" aria-label="Featured collections" aria-roledescription="carousel">
   <div class="container">
     <div class="reveal">
       <span class="hero-badge">Est. Tradition, Sargodha</span>
@@ -93,6 +94,7 @@
       <div class="hero-chip"><small>Made fresh with</small><strong>Khoya and Almonds</strong></div>
     </div>
   </div>
+<div class="hero-controls"><button type="button" id="heroPrev" aria-label="Previous banner">‹</button><span id="heroDots"></span><button type="button" id="heroNext" aria-label="Next banner">›</button><button type="button" id="heroPause">Pause</button></div>
 </section>
 
 <svg class="ribbon-divider" viewBox="0 0 1200 48" preserveAspectRatio="none" aria-hidden="true">
@@ -221,5 +223,6 @@
 <script src="js/supabase-client.js"></script>
 <script src="js/products-data.js"></script>
 <script src="js/home.js"></script>
+<script src="js/hero.js"></script>
 </body>
 </html>
