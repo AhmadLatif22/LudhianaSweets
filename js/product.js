@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p style="color:rgba(74,44,29,.6);margin-top:10px;">Add your first product from the admin panel to see it here.</p>
       </div>`;
     document.querySelector(".tabs").style.display = "none";
+    document.querySelector(".related-section").hidden = true;
   }
 
   function currentPriceInfo() {
@@ -84,6 +85,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     }
 
+    document.getElementById("productDescription").textContent = product.description || product.tagline;
+    renderRelated();
     // Ingredients / storage
     document.getElementById("productIngredients").innerHTML = product.ingredients
       .map((ing) => `<li>${ing}</li>`)
@@ -100,6 +103,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     reviewsChannel = subscribeToReviews(product.id, renderReviewsTab);
   }
 
+  function renderRelated() {
+    const wrap = document.getElementById("relatedProducts");
+    wrap.replaceChildren();
+    for (const item of PRODUCTS.filter(p => p.id !== product.id)) {
+      const link = document.createElement("a");
+      link.className = "related-card";
+      link.href = "product.html?slug=" + encodeURIComponent(item.slug);
+      if (item.images?.[0]) {
+        const img = document.createElement("img");
+        img.src = item.images[0]; img.alt = item.name; img.loading = "lazy"; link.append(img);
+      }
+      const name = document.createElement("h3"); name.textContent = item.name; link.append(name);
+      const price = document.createElement("p");
+      price.textContent = item.prices.length ? "From " + formatPKR(Math.min(...item.prices.map(p => p.price))) : "View product";
+      link.append(price); wrap.append(link);
+    }
+    wrap.parentElement.hidden = !wrap.children.length;
+  }
   function refreshPriceAndStock() {
     const info = currentPriceInfo();
     const priceEl = document.getElementById("productPrice");
