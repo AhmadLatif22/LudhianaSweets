@@ -176,7 +176,8 @@ export async function sendWhatsApp(order) {
   }
 
   console.log('WhatsApp message accepted by Meta:', {
-    messageId
+    messageId,
+    messageStatus: body.messages?.[0]?.message_status ?? null
   });
 
   return {

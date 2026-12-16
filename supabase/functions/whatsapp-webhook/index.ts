@@ -370,6 +370,26 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        // Meta's acceptance response is not proof of delivery. Log the
+        // asynchronous delivery result without customer data or credentials.
+        for (const event of change.value?.statuses ?? []) {
+          const messageId = typeof event?.id === "string" ? event.id : "";
+          const status = typeof event?.status === "string" ? event.status : "unknown";
+          const errorCodes = (Array.isArray(event?.errors) ? event.errors : [])
+            .map((error: { code?: unknown }) => error?.code)
+            .filter((code: unknown) => typeof code === "number");
+          const diagnostic = {
+            messageIdSuffix: messageId.slice(-12),
+            status,
+            errorCodes,
+          };
+          if (status === "failed") {
+            console.warn("WHATSAPP DELIVERY STATUS:", diagnostic);
+          } else {
+            console.log("WHATSAPP DELIVERY STATUS:", diagnostic);
+          }
+        }
+
         // Process customer messages and button replies.
         for (const message of change.value?.messages ?? []) {
           const mid = message.context?.id;
