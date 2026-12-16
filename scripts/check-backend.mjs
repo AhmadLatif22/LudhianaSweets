@@ -1,15 +1,15 @@
 // Run locally, never in a browser. No secrets or order/customer data printed.
 // All requests are read-only, including store_quote (which does not reserve stock).
-import {existsSync} from 'node:fs';
+import {resolveBackendConfig,DATABASE_ENV_NAMES} from '../api/_lib/server-config.js';
 import {db} from '../api/_lib/server.js';
 
-if(existsSync('.env.local'))process.loadEnvFile('.env.local');
-const missing=['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'].filter(name=>!process.env[name]);
-for(const name of ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'])console.log(name+': '+(process.env[name]?'SET':'MISSING'));
+const {values,sources,missing}=resolveBackendConfig({allowLocal:true});
+for(const name of DATABASE_ENV_NAMES)console.log(name+': '+(sources[name]?'SET ('+sources[name]+')':'MISSING'));
 if(missing.length){
-  console.error('Add the missing variable(s) to .env.local and restart npx vercel dev.');
+  console.error('Add missing variables to .env.local or pull Vercel Development configuration.');
   process.exit(1);
 }
+Object.assign(process.env,values);
 let supabase;
 try{supabase=db();}catch{console.error('Invalid server database configuration. Check the project URL and server-only key.');process.exit(1);}
 let failures=0;

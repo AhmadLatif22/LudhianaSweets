@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import {resolveBackendConfig} from './server-config.js';
 
 export function response(res, code, body) {
   res.setHeader('Cache-Control', 'no-store');
@@ -12,13 +13,13 @@ export function allowMethod(req, res, method = 'POST') {
   return false;
 }
 export function db() {
-  const missing = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'].filter(name=>!process.env[name]);
+  const {values,missing}=resolveBackendConfig();
   if (missing.length) {
     const error=new Error('Server database is not configured (missing '+missing.join(', ')+')');
     error.code='DATABASE_CONFIG_MISSING';error.missing=missing;
     throw error;
   }
-  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {auth:{persistSession:false,autoRefreshToken:false}});
+  return createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function requireAdmin(req) {
   const jwt = /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1];

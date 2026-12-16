@@ -8,7 +8,7 @@ Use Node.js 22 or later and run from the project directory:
 
 ```bash
 npm install
-npx vercel dev
+npm run dev
 ```
 
 A static-only HTTP server cannot run the `/api/*` routes. The storefront catalogue can appear while order pricing and admin services fail, because they require the server-side Supabase configuration.
@@ -22,7 +22,7 @@ SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVER_ONLY_KEY
 
 Use the same project URL as `js/supabase-client.js`. Never put the service-role key in browser JavaScript, commit it to Git, or share it in screenshots. Do not use the public/anon key as the service-role key.
 
-After modifying environment variables, stop Vercel dev and restart it. If Vercel asks to overwrite the local file, make sure the development environment has **both** variables first.
+The local launcher explicitly loads the two required server variables from the runtime environment, the private .env.local file or Vercel Development cache, then starts Vercel dev. Deployed functions use only their runtime environment. After modifying environment variables, stop Vercel dev and restart with npm run dev. If Vercel asks to overwrite the local file, make sure the development environment has **both** variables first.
 
 Check the configuration and real read-only backend services without revealing credentials:
 
