@@ -13,17 +13,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const description = document.getElementById('heroDescription');
   const dots = document.getElementById('heroDots');
   const path = image => 'images/banners/campaign/' + image;
+  const mobilePath = image => 'images/banners/mobile/' + image;
+  const mobileMedia = window.matchMedia('(max-width: 640px)');
+  const currentPath = image => mobileMedia.matches ? mobilePath(image) : path(image);
   const images = new Map();
   let index = 0, requestedIndex = 0, timer, revision = 0;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let focused = false, touchStart = null;
   function preload(i) {
-    if (images.has(i)) return images.get(i);
+    const src = currentPath(slides[i].image);
+    if (images.has(src)) return images.get(src);
     const img = new Image();
     const promise = new Promise((resolve,reject) => {img.onload=()=>resolve(img);img.onerror=reject;});
-    img.src = path(slides[i].image);
-    images.set(i,promise);
-    promise.catch(()=>images.delete(i));
+    img.src = src;
+    images.set(src,promise);
+    promise.catch(()=>images.delete(src));
     return promise;
   }
   slides.forEach((slide,i)=>{
@@ -45,6 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {await preload(target);} catch {return;}
     if(request!==revision)return;
     const slide=slides[target];
+    // The browser chooses the appropriate source on resize/orientation changes.
+    nextPhoto.parentElement.querySelector('source').srcset=mobilePath(slide.image);
     nextPhoto.src=path(slide.image);nextPhoto.alt=slide.alt;
     nextPhoto.removeAttribute('aria-hidden');
     photo.setAttribute('aria-hidden','true');photo.alt='';
@@ -69,5 +75,8 @@ document.addEventListener('DOMContentLoaded', () => {
   hero.addEventListener('touchcancel',()=>{touchStart=null;},{passive:true});
   photo.classList.add('active');renderCopy(slides[0]);
   // Load other optimized posters early enough for smooth rotation.
-  slides.slice(1).forEach((_,i)=>preload(i+1).catch(()=>{}));schedule();
+  function preloadPosters(){slides.forEach((_,i)=>{if(i!==index)preload(i).catch(()=>{});});}
+  if(mobileMedia.addEventListener)mobileMedia.addEventListener('change',preloadPosters);
+  else if(mobileMedia.addListener)mobileMedia.addListener(preloadPosters);
+  preloadPosters();schedule();
 });

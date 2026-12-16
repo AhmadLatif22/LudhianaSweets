@@ -78,8 +78,14 @@
 
 <section class="hero heritage-hero" aria-label="Featured sweets" aria-roledescription="carousel" data-tone="light">
   <div class="poster-media">
-    <img id="heroPhoto" src="images/banners/campaign/classic.webp" alt="Ludhiana Special Barfi in its branded golden tin" width="1923" height="818" fetchpriority="high" />
-    <img id="heroNextPhoto" alt="" aria-hidden="true" decoding="async" />
+    <picture>
+      <source media="(max-width: 640px)" srcset="images/banners/mobile/classic.webp" width="1000" height="1250" />
+      <img id="heroPhoto" src="images/banners/campaign/classic.webp" alt="Ludhiana Special Barfi in its branded golden tin" width="1923" height="818" fetchpriority="high" />
+    </picture>
+    <picture>
+      <source media="(max-width: 640px)" width="1000" height="1250" />
+      <img id="heroNextPhoto" alt="" aria-hidden="true" decoding="async" />
+    </picture>
   </div>
   <div class="poster-content">
     <div class="poster-copy">

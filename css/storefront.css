@@ -30,27 +30,39 @@
 .heritage-hero[data-tone=light] #heroDots button::before{border-color:#4a2c1d;background:#4a2c1d66}
 .heritage-hero[data-tone=light] #heroDots button[aria-current=true]::before{background:#4a2c1d;border-color:#4a2c1d}
 .heritage-hero :focus-visible{outline:2px solid var(--poster-accent);outline-offset:3px}
-@media(max-width:900px){
-  /* Art direction for narrow screens: product image, copy, and controls stack
-     in normal flow, with the left negative space cropped instead of the tin. */
-  .hero.heritage-hero{display:flex;flex-direction:column;height:auto;min-height:0;aspect-ratio:auto;padding:0}
-  .poster-content{position:relative;inset:auto;order:1;display:flex;justify-content:center;padding:22px 18px 18px;min-height:0;text-align:center;z-index:0}
+/* Mid-size screens retain the landscape composition at its natural proportions. */
+@media(min-width:641px) and (max-width:900px){
+  .hero.heritage-hero{height:clamp(330px,51vw,460px)}
+  .poster-content{padding:clamp(22px,4vw,36px)}
+  .heritage-hero h1{font-size:clamp(1.6rem,4.1vw,2.6rem)}
+  .heritage-hero #heroDescription{font-size:.85rem}
+}
+/* Mobile art direction: one continuous portrait scene, not a separate text panel.
+   Native picture sources select a purpose-composed background; text stays live. */
+@media(max-width:640px){
+  .hero.heritage-hero{display:block;height:clamp(420px,125vw,800px);min-height:0;aspect-ratio:4/5;padding:0}
+  .poster-media{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+  .poster-media img{object-fit:cover;object-position:center center}
+  .poster-media::after{content:"";position:absolute;inset:55% 0 0;pointer-events:none;background:linear-gradient(0deg,rgba(26,10,3,.29),transparent)}
+  .heritage-hero[data-tone=light] .poster-media::after{background:linear-gradient(0deg,rgba(255,239,216,.16),transparent)}
+  .poster-content{position:absolute;inset:auto 0 clamp(44px,10.8vw,68px);display:flex;justify-content:center;padding:0 15px 6px;text-align:center;z-index:0}
   .poster-content::before{display:none}
   .poster-copy{max-width:600px;width:100%;margin:0 auto;text-align:center}
-  .heritage-hero .poster-brand{font-size:.7rem;margin:0 0 8px;letter-spacing:.17em}
-  .heritage-hero h1{font-size:clamp(1.85rem,7.7vw,3.4rem);line-height:1.06;overflow-wrap:break-word}
-  .heritage-hero h1 span{font-size:1.13em}
-  .heritage-hero #heroDescription{font-size:clamp(.82rem,2.3vw,1rem);margin:10px auto 14px;line-height:1.45;max-width:380px}
-  .heritage-hero .hero-shop{padding:9px 18px;font-size:.8rem;min-height:40px;gap:18px}
-  .poster-media{position:relative;inset:auto;order:0;width:100%;height:clamp(210px,72vw,460px);z-index:auto;overflow:hidden;flex:none}
-  .poster-media img{object-fit:cover;object-position:right center}
-  .heritage-hero .hero-controls{position:relative;order:2;bottom:auto;left:auto;transform:none;display:flex;justify-content:center;align-items:center;min-height:44px;padding:0 5px}
+  .heritage-hero .poster-brand{display:none}
+  .heritage-hero h1{font-size:clamp(1.5rem,6.5vw,2.6rem);font-weight:600;line-height:1.02;letter-spacing:-.035em}
+  .heritage-hero h1 span{font-size:1.36em}
+  .heritage-hero[data-tone=light] h1 span{color:var(--poster-ink)}
+  .heritage-hero #heroDescription{font-size:clamp(.73rem,2.9vw,.98rem);line-height:1.35;margin:8px auto 12px;max-width:440px}
+  .heritage-hero .hero-shop{padding:9px 20px;font-size:clamp(.78rem,3vw,1rem);min-height:44px;gap:16px}
+  .heritage-hero .hero-controls{position:absolute;bottom:clamp(3px,1.5vw,10px);left:50%;transform:translateX(-50%)}
   .heritage-hero #heroDots button{width:44px;height:44px}
+  .heritage-hero #heroDots button::before{width:8px;height:8px}
+  .heritage-hero #heroDots button[aria-current=true]::before{width:20px;height:8px}
 }
 @media(max-width:360px){
-  .poster-content{padding:18px 12px 15px}
-  .heritage-hero h1{font-size:1.8rem}
-  .heritage-hero .poster-brand{font-size:.65rem}
+  .poster-content{padding:0 12px 4px}
+  .heritage-hero #heroDescription{margin:6px auto 8px;font-size:.72rem}
+  .heritage-hero .hero-shop{padding:8px 16px}
 }
 @media(prefers-reduced-motion:reduce){.poster-media img,.heritage-hero #heroDots button::before{transition:none}}
 /* Product detail: an uncluttered shopping layout, no hidden information panels. */
