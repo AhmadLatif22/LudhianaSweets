@@ -235,7 +235,7 @@ const A = (() => {
   const NAV = [
     ["Sell", [["dashboard", "Overview", "home"], ["orders", "Orders", "bag"], ["customers", "Customers", "users"]]],
     ["Catalogue", [["products", "Products", "box"], ["inventory", "Inventory", "layers"], ["reviews", "Reviews", "star"]]],
-    ["Store", [["settings", "Settings", "gear"]]]
+    ["Store", [["discounts", "Discounts & coupons", "cash"], ["settings", "Settings", "gear"]]]
   ];
   function buildShell(cfg) {
     const email = A.user?.email || "Admin";
@@ -271,3 +271,4 @@ const A = (() => {
     store, lowStockLimit, toast, confirmBox, drawer, csv, guard, signOut, api, ORDER_LIMIT, orders, catalog, stockBadge, uploadProductImage, setBadge, refreshBadges, errorPanel, start, user: null };
   return A;
 })();
+

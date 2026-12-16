@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let reviewsChannel;
 
   function pickProduct() {
-    product = (slug && getProductBySlug(slug)) || PRODUCTS[0];
+    product = slug ? getProductBySlug(slug) : PRODUCTS[0];
     if (!product) return;
     if (!selectedWeight || !product.prices.find((p) => p.weight === selectedWeight)) {
       selectedWeight = product.prices[0]?.weight;
@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <h1 style="font-size:1.6rem;">No products yet</h1>
         <p style="color:rgba(74,44,29,.6);margin-top:10px;">Add your first product from the admin panel to see it here.</p>
       </div>`;
-    document.querySelector(".tabs").style.display = "none";
+    document.querySelector(".product-information").style.display = "none";
     document.querySelector(".related-section").hidden = true;
   }
 
@@ -56,6 +56,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         )
         .join("");
       mainImg.src = product.images[0];
+      mainImg.alt = product.name;
       thumbs.querySelectorAll("button").forEach((btn) => {
         btn.addEventListener("click", () => {
           thumbs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
@@ -85,13 +86,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     }
 
-    document.getElementById("productDescription").textContent = product.description || product.tagline;
+    document.getElementById("productDescription").textContent = product.description || product.tagline || "Description coming soon.";
     renderRelated();
     // Ingredients / storage
     document.getElementById("productIngredients").innerHTML = product.ingredients
-      .map((ing) => `<li>${ing}</li>`)
+      .map((ing) => `<li>${reviewEscape(ing)}</li>`)
       .join("");
-    document.getElementById("productStorage").textContent = product.storageInstructions;
+    document.getElementById("productStorage").textContent = product.storageInstructions || "Please contact us for storage guidance.";
 
     refreshPriceAndStock();
     renderReviewsTab();
@@ -116,7 +117,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       const name = document.createElement("h3"); name.textContent = item.name; link.append(name);
       const price = document.createElement("p");
-      price.textContent = item.prices.length ? "From " + formatPKR(Math.min(...item.prices.map(p => p.price))) : "View product";
+      price.innerHTML = priceMarkup(startingVariant(item), "From ");
       link.append(price); wrap.append(link);
     }
     wrap.parentElement.hidden = !wrap.children.length;
@@ -137,7 +138,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    priceEl.textContent = formatPKR(info.price);
+    priceEl.innerHTML = priceMarkup(info);
     if (info.stock > 0) {
       stockEl.textContent = `In stock — ${info.stock} available`;
       stockEl.className = "stock-status in";
@@ -188,10 +189,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             <label for="reviewComment">Your Review</label>
             <textarea class="input" id="reviewComment" rows="3" required></textarea>
           </div>
-          <div class="field">
-            <label for="reviewPhoto">Add a Photo (optional)</label>
-            <input type="file" id="reviewPhoto" accept="image/*" />
-          </div>
           <button type="submit" class="btn btn-gold" id="reviewSubmitBtn">Submit Review</button>
         </form>
       </div>
@@ -206,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const submitBtn = document.getElementById("reviewSubmitBtn");
       const name = document.getElementById("reviewName").value.trim();
       const comment = document.getElementById("reviewComment").value.trim();
-      const photoFile = document.getElementById("reviewPhoto").files[0] || null;
+      const photoFile = null;
       if (!name || !comment) return;
 
       submitBtn.disabled = true;
@@ -251,6 +248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       image: product.images[0],
       weight: selectedWeight,
       unitPrice: info.price,
+      originalUnitPrice: info.originalPrice || info.price,
       quantity,
     };
   }
@@ -266,16 +264,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const active = wishBtn.classList.toggle("active");
     wishBtn.setAttribute("aria-pressed", String(active));
     wishBtn.textContent = active ? "♥" : "♡";
-  });
-
-  // ---- Tabs ----
-  document.querySelectorAll(".tab-buttons button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-buttons button").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    });
   });
 
   // ---- Load + realtime ----

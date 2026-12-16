@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   let method='cod';
   let sending=false;
   const idKey='ls_checkout_request_id';
-  if(!sessionStorage.getItem(idKey)) sessionStorage.setItem(idKey,crypto.randomUUID());
+  let currentQuote = null, couponController;
+  const fingerprintKey = idKey + '_basket';
   if(!getCart().length) {
     document.querySelector('.checkout-grid').innerHTML=`<div class="checkout-empty"><h2>Your basket is empty</h2><p>Discover our handcrafted sweets to get started.</p><a href="shop.html" class="btn btn-primary">Browse Sweets</a></div>`;
     return;
@@ -22,25 +23,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!formError){if(message)alert(message);return;}
     formError.textContent=message;formError.style.display=message?'block':'none';
   }
-  function renderSummary() {
+  function renderSummary(quote = currentQuote) {
     const cart=getCart();
     if(!cart.length) {location.href='shop.html';return;}
     summary.innerHTML=cart.map((item,index)=>`<div class="summary-line-item checkout-line">
       <img src="${escape(item.image||'images/barfi.png')}" alt="" />
       <div class="checkout-line-info"><strong>${escape(item.name)}</strong><span>${escape(item.weight)}</span>
       <div class="checkout-quantity"><button type="button" data-index="${index}" data-change="-1" aria-label="Decrease quantity">−</button><span>${Number(item.quantity)}</span><button type="button" data-index="${index}" data-change="1" aria-label="Increase quantity">+</button><button type="button" data-index="${index}" data-remove="true" class="checkout-remove">Remove</button></div></div>
-      <strong>${format(Number(item.unitPrice)*Number(item.quantity))}</strong></div>`).join('');
+      <strong>${format(Number((quote?.items.find(x=>x.productId===item.productId&&x.weight===item.weight)||item).unitPrice)*Number(item.quantity))}</strong></div>`).join('');
     summary.querySelectorAll('button[data-index]').forEach(b=>b.addEventListener('click',()=>{
       const i=getCart()[Number(b.dataset.index)];if(!i)return;
       if(b.dataset.remove) removeFromCart(i.productId,i.weight);
       else updateQuantity(i.productId,i.weight,Math.min(20,i.quantity+Number(b.dataset.change)));
-      sessionStorage.setItem(idKey,crypto.randomUUID());renderSummary();
+      // The shared cart event refreshes the authoritative quote.
     }));
-    document.getElementById('summarySubtotal').textContent=format(cartSubtotal());
-    document.getElementById('summaryShipping').textContent=format(shipping);
-    document.getElementById('summaryTotal').textContent=format(cartSubtotal()+shipping);
-    button.textContent=`Place Order · ${format(cartSubtotal()+shipping)}`;
+    document.getElementById('summarySubtotal').textContent=quote?format(quote.originalSubtotal):'—';
+    document.getElementById('summaryShipping').textContent=quote?format(quote.shipping):format(shipping);
+    document.getElementById('summaryAutoRow').hidden=!quote||!quote.automaticDiscount;
+    document.getElementById('summaryCouponRow').hidden=!quote||!quote.couponDiscount;
+    if(quote){
+      document.getElementById('summaryAuto').textContent='−'+format(quote.automaticDiscount);
+      document.getElementById('summaryCoupon').textContent='−'+format(quote.couponDiscount);
+    }
+    document.getElementById('summaryTotal').textContent=quote?format(quote.total):'—';
+    button.disabled=sending||!quote;
+    button.textContent=sending?'Submitting your order…':quote?`Place Order · ${format(quote.total)}`:'Verify cart prices to continue';
+    summary.querySelectorAll('button').forEach(b=>b.disabled=sending);
   }
+  const couponRoot = document.getElementById('checkoutPromo');
+  couponRoot.innerHTML = couponMarkup('checkout');
+  couponController = connectCoupon(couponRoot.querySelector('.promo-entry'), quote=>{
+    currentQuote=quote; renderSummary(quote);
+  });
+  let refreshScheduled = false;
+  function refreshCheckout(){
+    if(sending||refreshScheduled) return;
+    if(!getCart().length){location.href='shop.html';return;}
+    refreshScheduled=true;
+    Promise.resolve().then(()=>{refreshScheduled=false;couponController.refresh();});
+  }
+  document.addEventListener('ls:cart',refreshCheckout);
+  document.addEventListener('ls:coupon',refreshCheckout);
+
   function choose(methodName) {
     if(methodName!=='cod'){displayError('Online payments are awaiting PayFast merchant activation. Please choose Cash on Delivery.');return;}
     method=methodName;form.elements.paymentMethod.value=method;displayError('');
@@ -81,18 +105,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     form.elements[name].classList.remove('invalid');const error=form.querySelector(`[data-error-for="${name}"]`);if(error)error.textContent='';
   }));
   async function submit(event){
-    event.preventDefault();if(sending||!validate())return;
-    sending=true;button.disabled=true;button.textContent='Submitting your order…';displayError('');
+    event.preventDefault();if(sending||!currentQuote||!validate())return;
+    const basket = quoteKey();
+    const quoted = currentQuote;
+    if(sessionStorage.getItem(fingerprintKey)!==basket||!sessionStorage.getItem(idKey)){
+      const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
+      bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
+      const hex=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+      sessionStorage.setItem(idKey, [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-'));
+      sessionStorage.setItem(fingerprintKey,basket);
+    }
+    sending=true;renderSummary();couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=true);displayError('');
     const val=name=>(form.elements[name]?.value || '').trim();
     const customer={firstName:val('firstName'),lastName:val('lastName'),fullName:`${val('firstName')} ${val('lastName')}`,email:val('email'),phone:val('phone'),address:val('address'),city:val('city'),country:'Pakistan',postalCode:val('postalCode'),notes:val('notes')};
     const different=form.querySelector('input[name="billingAddress"]:checked')?.value==='different';
     const billingAddress=different?{sameAsShipping:false,firstName:val('billingFirstName'),lastName:val('billingLastName'),address:val('billingAddressInput'),city:val('billingCity'),postalCode:val('billingPostalCode')}:{sameAsShipping:true};
     const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);
     try {
-      const result=await fetch('/api/orders',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({items:getCart().map(({productId,weight,quantity})=>({productId,weight,quantity})),customer,billingAddress,paymentMethod:method,expectedTotal:cartSubtotal()+shipping,idempotencyKey:sessionStorage.getItem(idKey)})});
+      const result=await fetch('/api/orders',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({items:getCart().map(({productId,weight,quantity})=>({productId,weight,quantity})),customer,billingAddress,paymentMethod:method,expectedTotal:quoted.total,couponCode:quoted.couponCode,idempotencyKey:sessionStorage.getItem(idKey)})});
       const data=await result.json().catch(()=>({}));
       if(!result.ok||!data.trackingToken)throw new Error(data.error||'Could not create your order. No order has been confirmed.');
-      sessionStorage.removeItem(idKey);
+      sessionStorage.removeItem(idKey);sessionStorage.removeItem(fingerprintKey);
       // Keep only the private access token; never cache sensitive customer data in localStorage.
       sessionStorage.setItem(`ls_track_${data.orderNumber}`,data.trackingToken);
       clearCart();
@@ -100,11 +133,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.location.assign(`order-success.html#${hash}`);
     } catch(e){
       displayError(e.name==='AbortError'?'The server took too long to respond. Please check your connection and try again.':(e.message||'Connection error. Please retry.'));
-      button.disabled=false;sending=false;renderSummary();
+      sending=false;couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=false);couponController.refresh();
     } finally {clearTimeout(timer);}
   }
   form.addEventListener('submit',submit);
   choose('cod');
+  couponController.refresh();
   try {
     const response=await fetch('/api/payment-options');
     if(!response.ok)throw new Error();
@@ -117,3 +151,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     for(const opt of [...options,...shippingOptions]) if((opt.dataset.method||opt.dataset.shippingType)!=='cod')opt.disabled=true;
   }
 });
+

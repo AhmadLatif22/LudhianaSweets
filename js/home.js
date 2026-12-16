@@ -134,7 +134,7 @@ async function initProductCarousel(safe) {
             ${rating}
             <h3>${safe(p.name)}</h3>
             <p class="tagline">${safe(p.tagline)}</p>
-            <p class="price">${hasPrices ? "From " + formatPKR(startingPrice) : "Pricing coming soon"}</p>
+            <p class="price">${priceMarkup(startingVariant(p), "From ")}</p>
           </div>
         </a>`;
     }).join("");

@@ -708,10 +708,13 @@
       <div class="order-summary-box">
         <h2 style="font-size:1.2rem;margin-bottom:18px;">Order Summary</h2>
         <div class="order-summary-items" id="summaryItems"></div>
+        <div id="checkoutPromo"></div>
         <div style="margin-top:18px;padding-top:18px;border-top:1px solid rgba(183,139,92,.2);">
           <div class="summary-row"><span>Subtotal</span><span id="summarySubtotal">Rs 0</span></div>
+          <div class="summary-row" id="summaryAutoRow" hidden><span>Automatic savings</span><span id="summaryAuto"></span></div>
+          <div class="summary-row" id="summaryCouponRow" hidden><span>Coupon savings</span><span id="summaryCoupon"></span></div>
           <div class="summary-row"><span>Shipping</span><span id="summaryShipping">Rs 0</span></div>
-          <div class="summary-row total"><span>Total</span><span class="gold-text" id="summaryTotal">Rs 0</span></div>
+          <div class="summary-row promo-total"><span>Total</span><span class="gold-text" id="summaryTotal">Rs 0</span></div>
         </div>
       </div>
     </div>

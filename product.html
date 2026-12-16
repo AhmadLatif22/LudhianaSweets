@@ -15,7 +15,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="css/reviews.css" />
 <link rel="stylesheet" href="css/storefront.css" />
 </head>
 <body>
@@ -85,15 +84,15 @@
           <button class="btn btn-gold" id="buyNowBtn">Buy Now</button>
           <button class="wishlist-btn" id="wishlistBtn" aria-label="Add to wishlist" aria-pressed="false">♡</button>
         </div>
+        <section class="product-overview"><h2>About this sweet</h2><p id="productDescription"></p></section>
       </div>
     </div>
 
-    <div class="tabs product-information">
-      <section class="tab-panel active"><h2>Product Description</h2><p id="productDescription"></p></section>
-      <section class="tab-panel active" id="tab-ingredients"><h2>Ingredients</h2><ul class="ingredients-list" id="productIngredients"></ul></section>
-      <section class="tab-panel active" id="tab-storage"><h2>Storage &amp; Care</h2><p id="productStorage"></p></section>
-      <section class="tab-panel active" id="tab-delivery"><h2>Delivery Information</h2><p>Delivered fresh within 1–4 days depending on your city. Cash on Delivery available.</p></section>
-      <section class="tab-panel active"><h2>Customer Reviews</h2><div id="tab-reviews"></div></section>
+    <div class="product-information">
+      <section class="info-card" id="tab-ingredients"><h2>Ingredients</h2><ul class="ingredients-list" id="productIngredients"></ul></section>
+      <section class="info-card" id="tab-storage"><h2>Storage &amp; Care</h2><p id="productStorage"></p></section>
+      <section class="info-card" id="tab-delivery"><h2>Delivery Information</h2><p>Delivered fresh within 1–4 days depending on your city. Cash on Delivery available.</p></section>
+      <section class="info-card wide"><h2>Customer Reviews</h2><div id="tab-reviews"></div></section>
     </div>
     <section class="related-section"><h2>You May Also Like</h2><div id="relatedProducts" class="related-grid"></div></section>
   </div>

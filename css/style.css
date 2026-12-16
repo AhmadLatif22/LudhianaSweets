@@ -1933,3 +1933,22 @@ input.input, textarea.input, select.input {
 .legal-content > ol { margin: 0 0 16px 22px; }
 .legal-content > ol li { margin-bottom: 8px; }
 .legal-summary .hl { font-weight: 700; color: #4A2C1D; }
+
+/* Discount pricing and coupon entry — all storefront pages */
+.original-price {font-size:.78em;font-weight:400;color:#8b735f;text-decoration:line-through}
+.price-saving {display:inline-block;font-size:.7rem;font-weight:600;color:#4a2c1d;background:#f3e6d0;padding:3px 7px;border-radius:4px;margin-left:3px}
+.promo-entry {margin:0 0 14px;padding:12px;border:1px solid #e2cfb6;border-radius:8px;background:#fffdf8}
+.promo-entry label {display:block;font-size:.83rem;font-weight:600;margin-bottom:7px;color:#4a2c1d}
+.promo-input-row {display:flex;gap:8px;align-items:stretch}
+.promo-input-row input {font:inherit;font-size:16px;min-width:0;flex:1;border:1px solid #c8b49b;border-radius:6px;padding:9px 10px;background:#fff;color:#4a2c1d;text-transform:uppercase}
+.promo-input-row button {font:inherit;font-size:.83rem;font-weight:600;padding:8px 12px;border:1px solid #4a2c1d;background:#4a2c1d;color:#fffdf8;border-radius:6px;cursor:pointer}
+.promo-remove {font:inherit;font-size:.8rem;background:none;border:0;text-decoration:underline;color:#4a2c1d;cursor:pointer;padding:5px 0}
+.promo-message {font-size:.78rem;line-height:1.4;margin-top:6px;color:#4a2c1d}
+.promo-message[data-error=true] {color:#a52626}
+.cart-drawer .cart-footer {overflow-y:auto;max-height:65%;flex-shrink:0}
+.promo-total {font-weight:700;border-top:1px solid #e2cfb6;padding-top:12px;margin-top:10px}
+
+.summary-row[hidden],.promo-remove[hidden] {display:none!important}
+@media(max-width:960px){.checkout-grid>.order-summary-box{grid-row:1}.checkout-grid{gap:24px}}
+/* Preserve all details in the user-supplied product photography. */
+.product-card .thumb img{object-fit:contain}

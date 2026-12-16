@@ -1,4 +1,16 @@
+-- Ludhiana Sweets: apply this entire file in Supabase SQL Editor.
+-- Requires the existing production catalogue/orders schema and admin setup.
+-- Safe to rerun; does not delete existing orders, products, or promotions.
 begin;
+do $$
+begin
+  if to_regclass('public.products') is null or to_regclass('public.product_prices') is null
+     or to_regclass('public.orders') is null or to_regclass('public.order_events') is null
+     or to_regprocedure('public.is_store_admin()') is null then
+    raise exception 'Existing production schema is missing. Install the original store schema and secure checkout before running this migration.';
+  end if;
+end;
+$$;
 alter table public.products add column if not exists discount_kind text not null default 'fixed' check (discount_kind in ('fixed','percent'));
 alter table public.products add column if not exists discount_value integer not null default 0 check (discount_value >= 0);
 alter table public.products add column if not exists discount_active boolean not null default false;
@@ -15,23 +27,115 @@ alter table public.storewide_discount enable row level security;
 alter table public.store_coupons enable row level security;
 revoke all on public.storewide_discount, public.store_coupons from anon,authenticated;
 grant select,insert,update,delete on public.storewide_discount, public.store_coupons to service_role;
+-- Only the public storewide promotion is readable; coupon codes remain private.
+drop policy if exists "Public read storewide promotion" on public.storewide_discount;
+create policy "Public read storewide promotion" on public.storewide_discount for select to anon,authenticated using (true);
+grant select on public.storewide_discount to anon,authenticated;
+-- Restrict any old grants to the private coupons table.
+revoke all on public.store_coupons from public,anon,authenticated;
+
+alter table public.products drop constraint if exists products_discount_range;
+alter table public.products add constraint products_discount_range check (discount_value >= 0 and (discount_kind <> 'percent' or discount_value <= 100));
 alter table public.orders add column if not exists coupon_code text;
 alter table public.orders add column if not exists coupon_discount integer not null default 0;
 create or replace function public.store_discount_amount(amount integer, kind text, value integer) returns integer
 language sql immutable set search_path = '' as $$
  select least(greatest(amount,0), greatest(0,case when kind='percent' then round(amount::numeric * least(value,100)/100)::integer when kind='fixed' then value else 0 end));
 $$;
+-- One pricing path for both previews and checkout. Reservations happen only
+-- inside store_place_order's transaction; failed orders roll back stock changes.
+create or replace function public.store_price_cart(p_items jsonb,p_coupon text,p_reserve boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_item jsonb; v_variant record; v_qty integer; v_unit integer;
+  v_subtotal bigint := 0; v_original bigint := 0; v_discount integer := 0;
+  v_items jsonb := '[]'::jsonb; v_global public.storewide_discount%rowtype;
+  v_coupon public.store_coupons%rowtype; v_code text;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then raise exception 'INVALID_CART'; end if;
+  if jsonb_array_length(p_items) not between 1 and 30 then raise exception 'INVALID_CART'; end if;
+  if exists(select 1 from jsonb_array_elements(p_items) as e(item)
+      where jsonb_typeof(item) <> 'object'
+        or coalesce(item->>'quantity','') !~ '^[0-9]{1,2}$'
+        or coalesce(item->>'productId','') = '' or coalesce(item->>'weight','') = '') then
+    raise exception 'INVALID_ITEM';
+  end if;
+  -- SQL callers may send duplicate variants; aggregate first so stock checks cannot be bypassed.
+  if p_reserve then
+    select * into v_global from public.storewide_discount where id=true for share;
+  else
+    select * into v_global from public.storewide_discount where id=true;
+  end if;
+  v_code := nullif(upper(trim(p_coupon)), '');
+  if v_code is not null then
+    if p_reserve then
+      select * into v_coupon from public.store_coupons where code=v_code and active for share;
+    else
+      select * into v_coupon from public.store_coupons where code=v_code and active;
+    end if;
+    if not found then raise exception 'INVALID_COUPON'; end if;
+  end if;
+  for v_item in
+    select jsonb_build_object('productId', item->>'productId','weight',item->>'weight','quantity',sum((item->>'quantity')::integer))
+    from jsonb_array_elements(p_items) as e(item)
+    group by item->>'productId',item->>'weight'
+    order by item->>'productId',item->>'weight'
+  loop
+    v_qty := (v_item->>'quantity')::integer;
+    if v_qty not between 1 and 20 then raise exception 'INVALID_QUANTITY'; end if;
+    if p_reserve then
+      select pp.id,pp.price,pp.stock,p.name,p.images,p.discount_kind,p.discount_value,p.discount_active into v_variant
+      from public.product_prices pp join public.products p on p.id=pp.product_id
+      where pp.product_id=v_item->>'productId' and pp.weight=v_item->>'weight'
+      order by pp.id limit 1 for update of pp for share of p;
+    else
+      select pp.id,pp.price,pp.stock,p.name,p.images,p.discount_kind,p.discount_value,p.discount_active into v_variant
+      from public.product_prices pp join public.products p on p.id=pp.product_id
+      where pp.product_id=v_item->>'productId' and pp.weight=v_item->>'weight'
+      order by pp.id limit 1;
+    end if;
+    if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
+    if v_variant.price < 0 or v_variant.stock < v_qty then raise exception 'OUT_OF_STOCK'; end if;
+    v_unit := v_variant.price - greatest(
+      case when v_variant.discount_active then public.store_discount_amount(v_variant.price,v_variant.discount_kind,v_variant.discount_value) else 0 end,
+      case when v_global.active then public.store_discount_amount(v_variant.price,v_global.kind,v_global.value) else 0 end);
+    v_subtotal := v_subtotal + v_unit::bigint * v_qty;
+    v_original := v_original + v_variant.price::bigint * v_qty;
+    if v_original > 5000000 or v_subtotal > 5000000 then raise exception 'ORDER_TOO_LARGE'; end if;
+    if p_reserve then update public.product_prices set stock=stock-v_qty where id=v_variant.id; end if;
+    v_items := v_items || jsonb_build_array(jsonb_build_object(
+      'variantId',v_variant.id,'productId',v_item->>'productId','weight',v_item->>'weight',
+      'name',v_variant.name,'quantity',v_qty,'unitPrice',v_unit,'originalUnitPrice',v_variant.price,
+      'image',coalesce(v_variant.images[1],'images/barfi.png')));
+  end loop;
+  if v_code is not null then
+    v_discount := public.store_discount_amount(v_subtotal::integer,v_coupon.kind,v_coupon.value);
+  end if;
+  return jsonb_build_object('items',v_items,'originalSubtotal',v_original,'automaticDiscount',v_original-v_subtotal,
+    'subtotal',v_subtotal,'couponCode',v_code,'couponDiscount',v_discount,'shipping',200,'total',v_subtotal-v_discount+200);
+end;
+$$;
+revoke all on function public.store_price_cart(jsonb,text,boolean) from public,anon,authenticated;
+grant execute on function public.store_price_cart(jsonb,text,boolean) to service_role;
+
+-- Replace older incomplete quote definitions without carrying over defaults.
+drop function if exists public.store_quote(jsonb,text);
+create function public.store_quote(p_items jsonb,p_coupon text)
+returns jsonb language sql security definer set search_path = '' as $$
+  select public.store_price_cart(p_items,p_coupon,false);
+$$;
+revoke all on function public.store_quote(jsonb,text) from public,anon,authenticated;
+grant execute on function public.store_quote(jsonb,text) to service_role;
+
 create or replace function public.store_place_order(
   p_items jsonb, p_customer jsonb, p_billing jsonb,
   p_payment_method text, p_idempotency uuid, p_expected_total integer, p_coupon text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_item jsonb; v_variant record; v_qty integer; v_subtotal integer := 0;
-  v_shipping integer; v_items jsonb := '[]'::jsonb; v_order public.orders%rowtype;
-  v_token text; v_number text; v_count integer := 0;
-  v_unit integer; v_discount integer := 0; v_coupon public.store_coupons%rowtype; v_global public.storewide_discount%rowtype;
+  v_order public.orders%rowtype; v_quote jsonb;
+  v_token text; v_number text;
 begin
-  if p_payment_method <> 'cod' then raise exception 'ONLINE_PAYMENT_UNAVAILABLE'; end if;
+  if p_payment_method is distinct from 'cod' then raise exception 'ONLINE_PAYMENT_UNAVAILABLE'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30 then
     raise exception 'INVALID_CART';
   end if;
@@ -62,52 +166,20 @@ begin
         and status <> 'cancelled') >= 5 then
     raise exception 'RATE_LIMITED';
   end if;
-  select * into v_global from public.storewide_discount where id = true for share;
-  -- Lock variants in deterministic order to avoid two concurrent carts deadlocking.
-  for v_item in select value from jsonb_array_elements(p_items) value order by (value->>'productId'), (value->>'weight') loop
-    if jsonb_typeof(v_item) <> 'object' or (v_item->>'quantity') !~ '^[0-9]{1,2}$' then
-      raise exception 'INVALID_ITEM';
-    end if;
-    v_qty := (v_item->>'quantity')::integer;
-    if v_qty not between 1 and 20 then raise exception 'INVALID_QUANTITY'; end if;
-    select pp.id,pp.price,pp.stock,p.name,p.images,p.discount_kind,p.discount_value,p.discount_active into v_variant
-      from public.product_prices pp join public.products p on p.id = pp.product_id
-      where pp.product_id = (v_item->>'productId') and pp.weight = (v_item->>'weight')
-      order by pp.id limit 1 for update of pp for share of p;
-    if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
-    if v_variant.price < 0 or v_variant.stock < v_qty then raise exception 'OUT_OF_STOCK'; end if;
-    update public.product_prices set stock = stock - v_qty where id = v_variant.id;
-    v_unit := v_variant.price - greatest(
-      case when v_variant.discount_active then public.store_discount_amount(v_variant.price,v_variant.discount_kind,v_variant.discount_value) else 0 end,
-      case when v_global.active then public.store_discount_amount(v_variant.price,v_global.kind,v_global.value) else 0 end);
-    v_subtotal := v_subtotal + v_unit * v_qty;
-    if v_subtotal > 5000000 then raise exception 'ORDER_TOO_LARGE'; end if;
-    v_items := v_items || jsonb_build_array(jsonb_build_object(
-      'variantId',v_variant.id,'productId',v_item->>'productId','weight',v_item->>'weight',
-      'name',v_variant.name,'quantity',v_qty,'unitPrice',v_unit,'originalUnitPrice',v_variant.price,
-      'image',coalesce(v_variant.images[1], 'images/barfi.png')));
-    v_count := v_count + 1;
-  end loop;
-  if v_count = 0 then raise exception 'INVALID_CART'; end if;
-  if nullif(trim(p_coupon),'') is not null then
-    select * into v_coupon from public.store_coupons where code = upper(trim(p_coupon)) and active for share;
-    if not found then raise exception 'INVALID_COUPON'; end if;
-    v_discount := public.store_discount_amount(v_subtotal,v_coupon.kind,v_coupon.value);
-  end if;
-  v_shipping := 200; -- COD delivery, server controlled; extend for shipping zones later.
-  if p_expected_total is null or p_expected_total <> (v_subtotal - v_discount + v_shipping) then
+  v_quote := public.store_price_cart(p_items,p_coupon,true);
+  if p_expected_total is null or p_expected_total <> (v_quote->>'total')::integer then
     raise exception 'PRICE_CHANGED';
   end if;
   v_token := pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', '') || pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', '');
-  v_number := 'LS-' || pg_catalog.to_char(pg_catalog.now(),'YYYYMMDD') || '-' || pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', '') from 1 for 10));
+  v_number := 'LS-' || pg_catalog.to_char(pg_catalog.now(),'YYYYMMDD') || '-' || pg_catalog.upper(pg_catalog.substr(pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 10));
   insert into public.orders(order_number,items,customer,billing_address,payment_method,
     subtotal,shipping,total,coupon_code,coupon_discount,status,payment_status,checkout_token,idempotency_key,stock_reserved)
-  values(v_number,v_items,p_customer,coalesce(p_billing,'{"sameAsShipping":true}'::jsonb),'cod',
-    v_subtotal,v_shipping,v_subtotal - v_discount + v_shipping,v_coupon.code,v_discount,'pending_whatsapp_confirmation','unpaid',v_token,p_idempotency,true)
+  values(v_number,v_quote->'items',p_customer,coalesce(p_billing,'{"sameAsShipping":true}'::jsonb),'cod',
+    (v_quote->>'subtotal')::integer,(v_quote->>'shipping')::integer,(v_quote->>'total')::integer,v_quote->>'couponCode',(v_quote->>'couponDiscount')::integer,'pending_whatsapp_confirmation','unpaid',v_token,p_idempotency,true)
   returning * into v_order;
   insert into public.order_events(order_id,to_status,note) values(v_order.id,v_order.status,'Order created and stock reserved');
   return jsonb_build_object('orderNumber',v_number,'trackingToken',v_token,
-    'status',v_order.status,'subtotal',v_subtotal,'shipping',v_shipping,
+    'status',v_order.status,'subtotal',v_order.subtotal,'shipping',v_order.shipping,
     'total',v_order.total,'created',true);
 end;
 $$;
@@ -122,4 +194,7 @@ returns jsonb language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.store_place_order(jsonb,jsonb,jsonb,text,uuid,integer) from public,anon,authenticated;
 grant execute on function public.store_place_order(jsonb,jsonb,jsonb,text,uuid,integer) to service_role;
+-- Refresh PostgREST's exposed function/table metadata.
+notify pgrst, 'reload schema';
 commit;
+
