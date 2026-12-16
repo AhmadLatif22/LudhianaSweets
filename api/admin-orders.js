@@ -1,4 +1,4 @@
-import {requireAdmin,response} from './_lib/server.js';
+import {requireAdmin,response,adminBackendFailure} from './_lib/server.js';
 import {sendOrderEmail,sendShippedEmail} from './_lib/notifications.js';
 const ALLOWED = new Set(['confirmed','processing','out_for_delivery','delivered','cancelled']);
 export default async function handler(req,res) {
@@ -44,5 +44,6 @@ export default async function handler(req,res) {
       }
     }
     return response(res,200,{ok:true});
-  } catch(e) {console.error('Admin orders:',e.message);return response(res,503,{error:'Admin order service unavailable'});}
+  } catch(e) {console.error('Admin orders:',e.message);return response(res,503,adminBackendFailure(e,'Order service'));}
 }
+

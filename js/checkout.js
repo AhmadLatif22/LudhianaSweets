@@ -1,5 +1,32 @@
 /* Secure checkout: the API/SQL compute prices, reserve inventory and create orders.
    A browser is NEVER allowed to mark a payment as collected or an order confirmed. */
+function initResponsiveCheckout(couponRoot,root=document,viewport=window){
+  const compactCheckout = viewport.matchMedia('(max-width: 960px)');
+  const couponMobile = root.getElementById('checkoutPromoMobile');
+  const couponDesktop = root.getElementById('checkoutPromoDesktop');
+  // Move the actual element, not a duplicate form: applied codes, feedback,
+  // input values and event handlers survive viewport/orientation changes.
+  function placeCoupon(){
+    const destination=compactCheckout.matches?couponMobile:couponDesktop;
+    if(couponRoot.parentElement!==destination)destination.appendChild(couponRoot);
+  }
+  placeCoupon();
+  const paymentSection=root.getElementById('checkoutPaymentSection');
+  const paymentToggle=root.getElementById('checkoutPaymentToggle');
+  const paymentToggleLabel=root.getElementById('checkoutPaymentToggleLabel');
+  function setPaymentExpanded(expanded){
+    paymentSection.dataset.expanded=String(expanded);
+    paymentToggle.setAttribute('aria-expanded',String(expanded));
+    paymentToggleLabel.textContent=expanded?'Hide other payment methods':'Show other payment methods';
+  }
+  function onCompactChange(){placeCoupon();setPaymentExpanded(!compactCheckout.matches);}
+  setPaymentExpanded(!compactCheckout.matches);
+  paymentToggle.addEventListener('click',()=>setPaymentExpanded(paymentSection.dataset.expanded!=='true'));
+  if(compactCheckout.addEventListener)compactCheckout.addEventListener('change',onCompactChange);
+  else if(compactCheckout.addListener)compactCheckout.addListener(onCompactChange);
+  return {setPaymentExpanded};
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const form=document.getElementById('checkoutForm'), summary=document.getElementById('summaryItems');
   const button=document.getElementById('placeOrderBtn');
@@ -46,11 +73,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('summaryCoupon').textContent='−'+format(quote.couponDiscount);
     }
     document.getElementById('summaryTotal').textContent=quote?format(quote.total):'—';
+    document.getElementById('checkoutFinalAmount').textContent=quote?format(quote.total):'—';
     button.disabled=sending||!quote;
     button.textContent=sending?'Submitting your order…':quote?`Place Order · ${format(quote.total)}`:'Verify cart prices to continue';
     summary.querySelectorAll('button').forEach(b=>b.disabled=sending);
   }
   const couponRoot = document.getElementById('checkoutPromo');
+  const {setPaymentExpanded}=initResponsiveCheckout(couponRoot);
   couponRoot.innerHTML = couponMarkup('checkout');
   couponController = connectCoupon(couponRoot.querySelector('.promo-entry'), quote=>{
     currentQuote=quote; currentQuoteKey=quote?quoteKey():null; renderSummary(quote);
@@ -74,7 +103,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     notice.textContent='Rs 200 delivery charge applies to Cash on Delivery. We will request confirmation on WhatsApp.';
     renderSummary();
   }
-  options.forEach(opt=>opt.addEventListener('click',()=>choose(opt.dataset.method)));
+  options.forEach(opt=>opt.addEventListener('click',()=>{
+    choose(opt.dataset.method);
+    if(opt.dataset.method==='cod')setPaymentExpanded(false);
+  }));
   // The "Shipping Method" cards used to have no click handler at all, so Cash on Delivery looked unselectable.
   shippingOptions.forEach(opt=>opt.addEventListener('click',()=>choose(opt.dataset.shippingType==='cod'?'cod':'prepaid')));
   document.querySelectorAll('.billing-option').forEach(opt=>opt.addEventListener('click',()=>{
@@ -144,8 +176,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     const response=await fetch('/api/payment-options');
     if(!response.ok)throw new Error();
-    const status=await response.json();
-    for(const opt of options) if(opt.dataset.method!=='cod'&&!status[opt.dataset.method]){
+    await response.json();
+    for(const opt of options) if(opt.dataset.method!=='cod'){
       opt.classList.add('payment-unavailable');opt.disabled=true;opt.setAttribute('aria-disabled','true');
       const text=opt.querySelector('.payment-option-info span');if(text)text.textContent='Coming soon · PayFast activation pending';
     }

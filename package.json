@@ -6,5 +6,9 @@
   },
   "devDependencies": {
     "supabase": "^2.122.0"
+  },
+  "scripts": {
+    "check:backend": "node scripts/check-backend.mjs",
+    "test": "node --test tests/*.test.cjs"
   }
 }

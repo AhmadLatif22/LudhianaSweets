@@ -435,7 +435,7 @@
         type="button"
         class="shipping-option payment-unavailable"
         id="shippingPrepaid"
-        data-shipping-type="prepaid"
+        data-shipping-type="prepaid" disabled aria-disabled="true"
       >
         <div class="checkout-radio">
           <span></span>
@@ -461,7 +461,7 @@
 
 
   <!-- ===================== PAYMENT ===================== -->
-  <div class="checkout-section">
+  <div class="checkout-section checkout-payment-section" id="checkoutPaymentSection" data-expanded="true">
     <div class="checkout-section-heading">
       <h2>Payment</h2>
       <p>All transactions are secure and encrypted.</p>
@@ -474,13 +474,13 @@
       value="cod"
     />
 
-    <div class="checkout-payment-list">
+    <div class="checkout-payment-list" id="checkoutPaymentOptions">
 
       <!-- CARD -->
       <button
         type="button"
         class="checkout-payment-option"
-        data-method="card"
+        data-method="card" disabled aria-disabled="true"
       >
         <div class="checkout-radio">
           <span></span>
@@ -488,7 +488,7 @@
 
         <div class="payment-option-info">
           <strong>Debit / Credit Card</strong>
-          <span>Visa & MasterCard</span>
+          <span>Visa &amp; MasterCard · Coming soon</span>
         </div>
 
         <div class="payment-brands">
@@ -504,7 +504,7 @@
 <button
   type="button"
   class="checkout-payment-option"
-  data-method="jazzcash"
+  data-method="jazzcash" disabled aria-disabled="true"
 >
   <div class="checkout-radio">
     <span></span>
@@ -512,7 +512,7 @@
 
   <div class="payment-option-info">
     <strong>JazzCash</strong>
-    <span>Pay securely using your JazzCash wallet</span>
+    <span>Coming soon · PayFast activation pending</span>
   </div>
 
   <div class="payment-brands">
@@ -529,7 +529,7 @@
 <button
   type="button"
   class="checkout-payment-option"
-  data-method="easypaisa"
+  data-method="easypaisa" disabled aria-disabled="true"
 >
   <div class="checkout-radio">
     <span></span>
@@ -537,7 +537,7 @@
 
   <div class="payment-option-info">
     <strong>EasyPaisa</strong>
-    <span>Pay securely using your EasyPaisa wallet</span>
+    <span>Coming soon · PayFast activation pending</span>
   </div>
 
   <div class="payment-brands">
@@ -567,6 +567,11 @@
       </button>
 
     </div>
+
+    <button type="button" id="checkoutPaymentToggle" class="payment-disclosure" aria-expanded="true" aria-controls="checkoutPaymentOptions">
+      <span id="checkoutPaymentToggleLabel">Hide other payment methods</span>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
 
     <div class="payment-shipping-notice" id="paymentShippingNotice">
       <span>✓</span>
@@ -691,12 +696,18 @@
   </div>
 
 
+  <div id="checkoutPromoMobile" class="checkout-promo-mobile">
+    <div id="checkoutPromo"></div>
+  </div>
+  <div class="checkout-final-total" id="checkoutFinalTotal">
+    <strong>Order total</strong><strong id="checkoutFinalAmount" aria-live="polite">—</strong>
+  </div>
   <div id="checkoutError" class="checkout-error" role="alert" aria-live="polite" style="display:none"></div>
 
   <button
     type="submit"
     class="btn btn-primary btn-block checkout-submit"
-    id="placeOrderBtn"
+    id="placeOrderBtn" disabled
   >
     <span>🔒</span>
     Place Order
@@ -708,7 +719,7 @@
       <div class="order-summary-box">
         <h2 class="checkout-summary-heading">Order Summary</h2>
         <div class="order-summary-items" id="summaryItems"></div>
-        <div id="checkoutPromo"></div>
+        <div id="checkoutPromoDesktop"></div>
         <div style="margin-top:18px;padding-top:18px;border-top:1px solid rgba(183,139,92,.2);">
           <div class="summary-row"><span>Subtotal</span><span id="summarySubtotal">Rs 0</span></div>
           <div class="summary-row" id="summaryAutoRow" hidden><span>Automatic savings</span><span id="summaryAuto"></span></div>

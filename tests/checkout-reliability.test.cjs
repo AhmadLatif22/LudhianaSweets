@@ -105,3 +105,50 @@ test('checkout has zero-minimum grid tracks and responsive summary and form cont
   assert.match(css,/\.promo-input-row input \{width:0;flex:1 1 0;max-width:100%/);
   assert.match(css,/\.checkout-section input\.input,\.checkout-section select\.input,\.checkout-section textarea\.input \{\s*display:block;width:100%;min-width:0;max-width:100%/);
 });
+
+test('admin errors identify the missing Supabase URL without leaking credentials',async()=>{
+  const {adminBackendFailure}=await import('../api/_lib/backend-errors.js');
+  const err=adminBackendFailure({code:'DATABASE_CONFIG_MISSING',missing:['SUPABASE_URL'],message:'SECRET_NOT_FOR_BROWSER'},'Order service');
+  assert.equal(err.code,'DATABASE_CONFIG_MISSING');
+  assert.match(err.error,/SUPABASE_URL/);
+  assert.doesNotMatch(err.error,/SUPABASE_SERVICE_ROLE_KEY|SECRET_NOT_FOR_BROWSER/);
+  assert.equal(adminBackendFailure({code:'PGRST205'}).code,'DATABASE_SCHEMA_INCOMPLETE');
+  assert.equal(adminBackendFailure({code:'42501'}).code,'DATABASE_PERMISSION_DENIED');
+  assert.doesNotMatch(adminBackendFailure({message:'some secret'}).error,/some secret/);
+  for(const handler of ['api/admin-orders.js','api/discounts.js']){
+    assert.match(fs.readFileSync(handler,'utf8'),/adminBackendFailure\(e,/);
+  }
+});
+test('mobile and tablet checkout relocate the same coupon and expand only on demand',()=>{
+  const checkout=fs.readFileSync('js/checkout.js','utf8');
+  const html=fs.readFileSync('checkout.html','utf8'),css=fs.readFileSync('css/style.css','utf8');
+  const before=html.indexOf('id="checkoutPromoMobile"'),place=html.indexOf('id="placeOrderBtn"');
+  assert(before>html.indexOf('id="notes"')&&before<place);
+  assert.equal([...html.matchAll(/id="checkoutPromo"/g)].length,1);
+  assert.match(html,/aria-controls="checkoutPaymentOptions"/);
+  assert.match(css,/\.checkout-payment-section\[data-expanded=false\] \.checkout-payment-option:not\(\.active\)\{display:none\}/);
+  const el=()=>({dataset:{},attrs:{},events:{},textContent:'',
+    appendChild(child){child.parentElement=this;},
+    addEventListener(type,cb){this.events[type]=cb;},
+    setAttribute(name,value){this.attrs[name]=value;}});
+  const nodes=Object.fromEntries(['checkoutPromoMobile','checkoutPromoDesktop','checkoutPaymentSection','checkoutPaymentToggle','checkoutPaymentToggleLabel'].map(k=>[k,el()]));
+  const coupon=el(); coupon.value='SALE100';
+  const media={matches:true,addEventListener(type,cb){this.change=cb;}};
+  const doc={addEventListener(){},getElementById:id=>nodes[id]};
+  const context=vm.createContext({document:doc,window:{matchMedia:q=>{assert.equal(q,'(max-width: 960px)');return media;}},coupon});
+  vm.runInContext(checkout,context);
+  const responsive=vm.runInContext('initResponsiveCheckout(coupon)',context);
+  assert.equal(coupon.parentElement,nodes.checkoutPromoMobile);
+  assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'false');
+  assert.equal(nodes.checkoutPaymentToggle.attrs['aria-expanded'],'false');
+  nodes.checkoutPaymentToggle.events.click();assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'true');
+  responsive.setPaymentExpanded(false);assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'false');
+  media.matches=false;media.change();
+  assert.equal(coupon.parentElement,nodes.checkoutPromoDesktop);
+  assert.equal(coupon.value,'SALE100');
+  assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'true');
+  media.matches=true;media.change();
+  assert.equal(coupon.parentElement,nodes.checkoutPromoMobile);
+  assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'false');
+  for(const method of ['card','jazzcash','easypaisa'])assert.match(html,new RegExp('data-method="'+method+'" disabled aria-disabled="true"'));
+});

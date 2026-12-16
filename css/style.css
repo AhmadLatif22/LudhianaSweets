@@ -2030,3 +2030,21 @@ input.input, textarea.input, select.input {
   .checkout-line {grid-template-columns:44px minmax(0,1fr) auto;gap:7px}
   .checkout-line>img {width:44px;height:44px}
 }
+
+/* Responsive checkout places the single live coupon component beside the
+   form action on small screens, while retaining the desktop summary placement. */
+.checkout-promo-mobile,#checkoutPromoDesktop:empty{display:none}
+.checkout-final-total{display:none}
+.checkout-payment-section[data-expanded=false] .checkout-payment-option:not(.active){display:none}
+.payment-disclosure{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin-top:10px;padding:10px 12px;border:1px solid #e2cfb6;border-radius:6px;background:#fffdf8;color:#67462f;font-size:.83rem;font-weight:600;text-align:left;cursor:pointer}
+.payment-disclosure svg{flex:none;transition:transform .2s ease}
+.payment-disclosure[aria-expanded=true] svg{transform:rotate(180deg)}
+.payment-disclosure:focus-visible{outline:2px solid #c89b3c;outline-offset:2px}
+@media(max-width:960px){
+  .checkout-promo-mobile{display:block;margin:0 0 12px}
+  #checkoutPromoDesktop{display:none}
+  .checkout-promo-mobile .promo-entry{margin-bottom:12px;padding:16px;background:#fff}
+  .checkout-final-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 14px;padding:13px 2px;border-top:1px solid #e2cfb6;font-size:.95rem;color:#4a2c1d}
+  .checkout-final-total strong:last-child{white-space:nowrap;color:#785022}
+}
+@media(prefers-reduced-motion:reduce){.payment-disclosure svg{transition:none}}
