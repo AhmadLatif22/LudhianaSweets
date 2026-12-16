@@ -19,7 +19,7 @@ export function cleanItems(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 30) throw new Error('Cart must contain 1–30 products');
   const merged = new Map();
   for (const x of items) {
-    if (!x || typeof x.productId !== 'string' || typeof x.weight !== 'string' || !Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 20 || x.productId.length > 100 || x.weight.length > 40) throw new Error('Invalid cart item');
+    if (!x || typeof x.productId !== 'string' || typeof x.weight !== 'string' || !x.productId.trim() || !x.weight.trim() || !Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 20 || x.productId.length > 100 || x.weight.length > 40) throw new Error('Invalid cart item');
     const key = JSON.stringify([x.productId,x.weight]);
     const existing = merged.get(key);
     const quantity = x.quantity + (existing?.quantity || 0);
@@ -28,4 +28,5 @@ export function cleanItems(items) {
   }
   return [...merged.values()];
 }
+
 

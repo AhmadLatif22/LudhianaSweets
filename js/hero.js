@@ -4,8 +4,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const slides = [
     {title:'Ludhiana Special',accent:'Barfi',description:'A taste of tradition, treasured in every bite.',image:'classic.webp',alt:'Ludhiana Special Barfi in its branded golden tin',tone:'light'},
     {title:'Anday Ka',accent:'Halwa',description:'A traditional favourite, made for sharing.',image:'signature.webp',alt:'Anday Ka Halwa in a branded golden Ludhiana Sweets tin',tone:'dark'},
-    {title:'Golden',accent:'Gulab Jamun',description:'Little moments made sweeter.',image:'jamun.webp',alt:'Golden syrup-coated gulab jamun in a Ludhiana Sweets tin',tone:'dark'},
-    {title:'Made for',accent:'Celebrations',description:'Share the sweetness of Ludhiana Sweets.',image:'collection.webp',alt:'Four golden tins of assorted Ludhiana Sweets products',tone:'dark'}
+    {title:'Golden',accent:'Gulab Jamun',description:'Little moments made sweeter.',image:'jamun-royal.webp',alt:'Golden syrup-coated gulab jamun in an ornate royal brass serving bowl',tone:'dark'},
+    {title:'Made for',accent:'Celebrations',description:'Share the sweetness of Ludhiana Sweets.',image:'collection-royal.webp',alt:'Assorted Ludhiana sweets on engraved golden royal serving platters',tone:'dark'}
   ];
   const title = document.getElementById('heroTitle');
   let photo = document.getElementById('heroPhoto');

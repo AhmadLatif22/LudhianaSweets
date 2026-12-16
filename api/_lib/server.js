@@ -12,7 +12,8 @@ export function allowMethod(req, res, method = 'POST') {
   return false;
 }
 export function db() {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Server database is not configured');
+  const missing = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'].filter(name=>!process.env[name]);
+  if (missing.length) throw new Error('Server database is not configured (missing '+missing.join(', ')+')');
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function requireAdmin(req) {
@@ -27,3 +28,4 @@ export async function requireAdmin(req) {
 }
 
 export {validUUID,cleanCustomer,cleanItems} from './validation.js';
+

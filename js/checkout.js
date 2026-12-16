@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let method='cod';
   let sending=false;
   const idKey='ls_checkout_request_id';
-  let currentQuote = null, couponController;
+  let currentQuote = null, currentQuoteKey = null, couponController;
   const fingerprintKey = idKey + '_basket';
   if(!getCart().length) {
     document.querySelector('.checkout-grid').innerHTML=`<div class="checkout-empty"><h2>Your basket is empty</h2><p>Discover our handcrafted sweets to get started.</p><a href="shop.html" class="btn btn-primary">Browse Sweets</a></div>`;
@@ -53,10 +53,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const couponRoot = document.getElementById('checkoutPromo');
   couponRoot.innerHTML = couponMarkup('checkout');
   couponController = connectCoupon(couponRoot.querySelector('.promo-entry'), quote=>{
-    currentQuote=quote; renderSummary(quote);
+    currentQuote=quote; currentQuoteKey=quote?quoteKey():null; renderSummary(quote);
   });
   let refreshScheduled = false;
-  function refreshCheckout(){
+  function refreshCheckout(event){
+    if(event?.detail?.origin===couponRoot.querySelector('.promo-entry'))return;
     if(sending||refreshScheduled) return;
     if(!getCart().length){location.href='shop.html';return;}
     refreshScheduled=true;
@@ -107,6 +108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function submit(event){
     event.preventDefault();if(sending||!currentQuote||!validate())return;
     const basket = quoteKey();
+    if (currentQuoteKey !== basket) {refreshCheckout();displayError('Your cart has changed. Please wait for prices to refresh.');return;}
     const quoted = currentQuote;
     if(sessionStorage.getItem(fingerprintKey)!==basket||!sessionStorage.getItem(idKey)){
       const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);

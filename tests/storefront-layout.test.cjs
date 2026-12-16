@@ -98,10 +98,10 @@ test('responsive carousel keeps photos, text, dots and swipe synchronized',async
     assert.equal(dots.children.filter(d=>d.getAttribute('aria-current')==='true').length,1);
   };
   dots.children[1].onclick();await settle(); verify(1,'signature.webp');
-  timer();await settle();verify(2,'jamun.webp');
+  timer();await settle();verify(2,'jamun-royal.webp');
   hero.events.touchstart({changedTouches:[{clientX:180,clientY:100}]});
   hero.events.touchend({changedTouches:[{clientX:60,clientY:104}]});
-  await settle();verify(3,'collection.webp');
+  await settle();verify(3,'collection-royal.webp');
   mobile.matches=false;mobile.change();await settle();
   assert(preloads.some(p=>p.includes('/campaign/')));
   dots.children[0].onclick();await settle();verify(0,'classic.webp');

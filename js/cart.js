@@ -6,17 +6,20 @@
 const CART_KEY = "ls_cart";
 const COD_SHIPPING_CHARGE = 200;
 const COUPON_KEY = "ls_coupon";
-function getCoupon() { try { return localStorage.getItem(COUPON_KEY) || ""; } catch { return ""; } }
-function setCoupon(code) {
+function getCoupon() { try { return (localStorage.getItem(COUPON_KEY) || "").trim().toUpperCase(); } catch { return ""; } }
+function setCoupon(code, notify = true) {
   if (code) localStorage.setItem(COUPON_KEY, code);
   else localStorage.removeItem(COUPON_KEY);
-  document.dispatchEvent(new Event("ls:coupon"));
+  if (notify) document.dispatchEvent(new Event("ls:coupon"));
 }
 function escapeCart(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function quoteKey() {
   return JSON.stringify([getCart().map(({productId,weight,quantity}) => ({productId,weight,quantity})), getCoupon()]);
+}
+class CartQuoteError extends Error {
+  constructor(message, code = "PRICING_UNAVAILABLE") { super(message); this.code = code; }
 }
 async function requestCartQuote(code = getCoupon()) {
   const items = getCart().map(({productId,weight,quantity}) => ({productId,weight,quantity}));
@@ -28,11 +31,11 @@ async function requestCartQuote(code = getCoupon()) {
       method:"POST", headers:{"Content-Type":"application/json"}, signal:controller.signal,
       body:JSON.stringify({items,couponCode:code})
     });
-  } catch (e) { throw new Error("Could not check prices. Please try again."); }
+  } catch (e) { throw new CartQuoteError("Could not verify prices. Please try again."); }
   finally { clearTimeout(timeout); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !Number.isSafeInteger(data.total) || !Array.isArray(data.items)) {
-    throw new Error(data.error || "Pricing is temporarily unavailable. Please try again.");
+    throw new CartQuoteError(data.error || "Pricing is temporarily unavailable. Please try again.", data.code);
   }
   return data;
 }
@@ -45,6 +48,10 @@ function couponMarkup(prefix) {
     </div>
     <button type="button" class="promo-remove" data-promo-remove hidden>Remove coupon</button>
     <p class="promo-message" data-promo-message role="status" aria-live="polite"></p>
+  </div>
+  <div class="pricing-status" data-pricing-status hidden>
+    <span data-price-message role="status" aria-live="polite"></span>
+    <button type="button" data-price-retry hidden>Retry prices</button>
   </div>`;
 }
 /* Shared UI. A failed/expired coupon cannot silently be used for checkout.
@@ -52,36 +59,75 @@ function couponMarkup(prefix) {
 function connectCoupon(root, onQuote) {
   const input = root.querySelector("input"), apply = root.querySelector("[data-promo-apply]");
   const remove = root.querySelector("[data-promo-remove]"), message = root.querySelector("[data-promo-message]");
+  const status = root.nextElementSibling;
+  const priceMessage = status.querySelector("[data-price-message]"), retry = status.querySelector("[data-price-retry]");
   let generation = 0;
   function feedback(text, error = false) { message.textContent = text; message.dataset.error = String(error); }
+  function pricing(text, error = false) {
+    status.hidden = !text;
+    status.dataset.state = error ? "error" : "loading";
+    priceMessage.textContent = text;
+    retry.hidden = !error;
+  }
+  function isInvalidCoupon(error){return error.code === "INVALID_COUPON";}
   async function refresh(candidate = getCoupon(), commit = false) {
     if (!root.isConnected || !getCart().length) return;
+    if (candidate && !/^[A-Z0-9_-]{1,40}$/.test(candidate)) {
+      if (commit) {feedback("Enter a valid coupon code.", true);return;}
+      // A malformed value left by an older site version should not block a basket.
+      setCoupon("",false);candidate="";
+    }
     if (!commit) { input.value = candidate; remove.hidden = !getCoupon(); }
-    const version = ++generation, before = quoteKey();
-    if (candidate && !/^[A-Z0-9_-]{1,40}$/.test(candidate)) { feedback("Enter a valid coupon code.", true); return; }
-    onQuote(null); apply.disabled = true; feedback("Checking prices…");
+    const version = ++generation;
+    let before = quoteKey(), removedExpiredCoupon = false;
+    const relevant = () => version === generation && before === quoteKey() && root.isConnected;
+    onQuote(null);
+    apply.disabled = true;
+    pricing("Verifying prices…");
+    feedback(commit&&candidate?"Checking coupon…":"");
     try {
       const quote = await requestCartQuote(candidate);
-      if (version !== generation || before !== quoteKey() || !root.isConnected) return;
-      if (commit && candidate !== getCoupon()) setCoupon(candidate);
+      if (!relevant()) return;
+      if (commit && candidate !== getCoupon()) setCoupon(quote.couponCode || "");
       input.value = getCoupon();
       remove.hidden = !getCoupon();
       onQuote(quote);
+      pricing("");
       feedback(quote.couponCode ? "Coupon " + quote.couponCode + " applied." : "");
     } catch (error) {
-      if (version !== generation || before !== quoteKey() || !root.isConnected) return;
-      remove.hidden = !getCoupon();
-      feedback(error.message || "Could not check prices.", true);
-      // A rejected new code must not invalidate a previously applied valid
-      // code. Refresh the existing basket, without hiding the error.
-      if (commit && candidate !== getCoupon()) {
+      if (!relevant()) return;
+      if (candidate && isInvalidCoupon(error)) {
+        // A rejected code is a coupon concern, not a pricing outage. Restore
+        // the last valid quote or, if an existing coupon expired, quote without it.
+        feedback(error.message || "This coupon is invalid or inactive.", true);
+        let saved = getCoupon();
+        if (saved === candidate) {
+          setCoupon("",false);removedExpiredCoupon=true;before=quoteKey();saved="";remove.hidden=true;
+        }
         try {
-          const fallback = await requestCartQuote(getCoupon());
-          if (version === generation && before === quoteKey() && root.isConnected) onQuote(fallback);
-        } catch {}
+          let fallback;
+          try {fallback=await requestCartQuote(saved);}
+          catch (fallbackError) {
+            if (!saved || !isInvalidCoupon(fallbackError)) throw fallbackError;
+            if (!relevant()) return;
+            setCoupon("",false);removedExpiredCoupon=true;before=quoteKey();remove.hidden=true;
+            fallback=await requestCartQuote("");
+          }
+          if (!relevant()) return;
+          onQuote(fallback);pricing("");remove.hidden=!getCoupon();
+          if (fallback.couponCode) feedback("This coupon is invalid or inactive. " + fallback.couponCode + " remains applied.",true);
+        } catch (fallbackError) {
+          if (relevant()) pricing(fallbackError.message || "Prices could not be verified. Please retry.",true);
+        }
+      } else {
+        // No coupon was rejected. Keep the coupon field neutral and present an
+        // accurate, retryable error in the order summary instead.
+        feedback("");
+        pricing(error.message || "Prices could not be verified. Please retry.",true);
       }
     } finally {
       if (version === generation && root.isConnected) apply.disabled = false;
+      if (removedExpiredCoupon) document.dispatchEvent(new CustomEvent("ls:coupon",{detail:{origin:root}}));
     }
   }
   input.value = getCoupon();
@@ -93,6 +139,7 @@ function connectCoupon(root, onQuote) {
   };
   apply.addEventListener("click",submit);
   input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit();}});
+  retry.addEventListener("click",()=>refresh(getCoupon()));
   remove.addEventListener("click",()=>{setCoupon("");input.value="";remove.hidden=true;refresh("");});
   return {refresh};
 }
@@ -103,7 +150,13 @@ function formatPKR(amount) {
 
 function getCart() {
   try {
-    return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+    const items=JSON.parse(localStorage.getItem(CART_KEY));
+    // Legacy baskets may contain quantity strings; normalize only identifiers
+    // and counts. The server still validates variants and calculates all prices.
+    return Array.isArray(items) ? items.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)).map(item=>({
+      ...item,productId:typeof item.productId==="number"?String(item.productId):item.productId,
+      quantity:typeof item.quantity==="string"&&/^\d+$/.test(item.quantity)?Number(item.quantity):item.quantity
+    })) : [];
   } catch {
     return [];
   }
