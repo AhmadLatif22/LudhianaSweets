@@ -31,10 +31,10 @@
 .heritage-hero[data-tone=light] #heroDots button[aria-current=true]::before{background:#4a2c1d;border-color:#4a2c1d}
 .heritage-hero :focus-visible{outline:2px solid var(--poster-accent);outline-offset:3px}
 @media(max-width:900px){
-  /* Art direction for narrow screens: copy, product image, and controls stack
+  /* Art direction for narrow screens: product image, copy, and controls stack
      in normal flow, with the left negative space cropped instead of the tin. */
   .hero.heritage-hero{display:flex;flex-direction:column;height:auto;min-height:0;aspect-ratio:auto;padding:0}
-  .poster-content{position:relative;inset:auto;order:0;display:flex;justify-content:center;padding:22px 18px 18px;min-height:0;text-align:center;z-index:0}
+  .poster-content{position:relative;inset:auto;order:1;display:flex;justify-content:center;padding:22px 18px 18px;min-height:0;text-align:center;z-index:0}
   .poster-content::before{display:none}
   .poster-copy{max-width:600px;width:100%;margin:0 auto;text-align:center}
   .heritage-hero .poster-brand{font-size:.7rem;margin:0 0 8px;letter-spacing:.17em}
@@ -42,7 +42,7 @@
   .heritage-hero h1 span{font-size:1.13em}
   .heritage-hero #heroDescription{font-size:clamp(.82rem,2.3vw,1rem);margin:10px auto 14px;line-height:1.45;max-width:380px}
   .heritage-hero .hero-shop{padding:9px 18px;font-size:.8rem;min-height:40px;gap:18px}
-  .poster-media{position:relative;inset:auto;order:1;width:100%;height:clamp(210px,72vw,460px);z-index:auto;overflow:hidden;flex:none}
+  .poster-media{position:relative;inset:auto;order:0;width:100%;height:clamp(210px,72vw,460px);z-index:auto;overflow:hidden;flex:none}
   .poster-media img{object-fit:cover;object-position:right center}
   .heritage-hero .hero-controls{position:relative;order:2;bottom:auto;left:auto;transform:none;display:flex;justify-content:center;align-items:center;min-height:44px;padding:0 5px}
   .heritage-hero #heroDots button{width:44px;height:44px}

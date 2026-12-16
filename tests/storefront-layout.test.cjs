@@ -36,11 +36,13 @@ test('catalogue, product gallery and recommendations cannot letterbox photos',()
   assert.doesNotMatch(css,/object-fit:contain/);
 });
 
-test('banner fills the screen and mobile layout uses normal-flow stacking',()=>{
+test('banner fills the screen and mobile layout stacks the image before the copy and dots',()=>{
   const css=read('css/storefront.css'), common=read('css/style.css');
   assert.match(css,/width:100%;max-width:none;margin:0/);
   assert.match(css,/@media\(max-width:900px\)/);
-  assert.match(css,/position:relative;inset:auto;order:1;width:100%/);
+  assert.match(css,/\.poster-media\{position:relative;inset:auto;order:0;width:100%/);
+  assert.match(css,/\.poster-content\{position:relative;inset:auto;order:1;/);
+  assert.match(css,/\.heritage-hero \.hero-controls\{position:relative;order:2;/);
   assert.match(css,/object-position:right center/);
   assert.match(common,/\.site-header \.logo, \.site-header\.scrolled \.logo \{ width: 104px; height: 76px;/);
 });
