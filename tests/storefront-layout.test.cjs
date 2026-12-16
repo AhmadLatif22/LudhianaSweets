@@ -6,8 +6,9 @@ test('all four posters are unique, present and addressable by the carousel',()=>
   const hero=read('js/hero.js'), html=read('index.html');
   const assets=[...hero.matchAll(/image:'([^']+\.webp)'/g)].map(x=>x[1]);
   assert.equal(assets.length,4);assert.equal(new Set(assets).size,4);
-  assert.equal(assets[0],'signature.webp');assert(!assets.includes('rasgulla.webp'));
-  assert.match(hero,/title:'Ludhiana Special',accent:'Barfi'/);
+  assert.equal(assets[0],'classic.webp');assert.equal(assets[1],'signature.webp');assert(!assets.includes('rasgulla.webp'));
+  assert.match(hero,/title:'Ludhiana Special',accent:'Barfi'.*image:'classic.webp'/);
+  assert.match(hero,/title:'Anday Ka',accent:'Halwa'.*image:'signature.webp'/);
   assert.doesNotMatch(html,/id="hero(?:Prev|Next|Pause)"/);
   assert.doesNotMatch(hero,/getElementById\('hero(?:Prev|Next|Pause)'\)/);
   for(const a of assets){
@@ -15,7 +16,7 @@ test('all four posters are unique, present and addressable by the carousel',()=>
     assert(fs.existsSync(p));assert(fs.statSync(p).size>10000);
     assert.equal(fs.readFileSync(p).subarray(8,12).toString(),'WEBP');
   }
-  assert.match(html,/images\/banners\/campaign\/signature\.webp/);
+  assert.match(html,/images\/banners\/campaign\/classic\.webp/);
   assert.match(hero,/setInterval\(\(\)=>show\(requestedIndex\+1\),3000\)/);
 });
 test('product details have every static DOM target and no hidden info tabs',()=>{

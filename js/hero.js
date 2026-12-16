@@ -2,8 +2,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const hero = document.querySelector('.heritage-hero');
   if (!hero) return;
   const slides = [
-    {title:'Ludhiana Special',accent:'Barfi',description:'A taste of tradition, treasured in every bite.',image:'signature.webp',alt:'Golden Ludhiana Sweets tin filled with almond barfi',tone:'dark'},
-    {title:'The classic',accent:'Barfi',description:'Timeless sweetness, made for sharing.',image:'classic.webp',alt:'Classic barfi squares in a branded golden tin',tone:'light'},
+    {title:'Ludhiana Special',accent:'Barfi',description:'A taste of tradition, treasured in every bite.',image:'classic.webp',alt:'Ludhiana Special Barfi in its branded golden tin',tone:'light'},
+    {title:'Anday Ka',accent:'Halwa',description:'A traditional favourite, made for sharing.',image:'signature.webp',alt:'Anday Ka Halwa in a branded golden Ludhiana Sweets tin',tone:'dark'},
     {title:'Golden',accent:'Gulab Jamun',description:'Little moments made sweeter.',image:'jamun.webp',alt:'Golden syrup-coated gulab jamun in a Ludhiana Sweets tin',tone:'dark'},
     {title:'Made for',accent:'Celebrations',description:'Share the sweetness of Ludhiana Sweets.',image:'collection.webp',alt:'Four golden tins of assorted Ludhiana Sweets products',tone:'dark'}
   ];
