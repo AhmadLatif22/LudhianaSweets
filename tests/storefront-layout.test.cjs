@@ -1,0 +1,32 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = p => fs.readFileSync(p,'utf8');
+test('all five posters are unique, present and addressable by the carousel',()=>{
+  const hero=read('js/hero.js'), html=read('index.html');
+  const assets=[...hero.matchAll(/image:'([^']+\.webp)'/g)].map(x=>x[1]);
+  assert.equal(assets.length,5);assert.equal(new Set(assets).size,5);
+  for(const a of assets){
+    const p='images/banners/campaign/'+a;
+    assert(fs.existsSync(p));assert(fs.statSync(p).size>10000);
+    assert.equal(fs.readFileSync(p).subarray(8,12).toString(),'WEBP');
+  }
+  assert.match(html,/images\/banners\/campaign\/signature\.webp/);
+  assert.match(hero,/setInterval\(\(\)=>show\(requestedIndex\+1\),3000\)/);
+});
+test('product details have every static DOM target and no hidden info tabs',()=>{
+  const js=read('js/product.js'), html=read('product.html');
+  const dynamicReviewIds=new Set(['reviewForm','reviewFormMsg','reviewSubmitBtn','reviewName','reviewComment','starPicker']);
+  for(const m of js.matchAll(/getElementById\("([^"]+)"\)/g)){
+    if(!dynamicReviewIds.has(m[1]))assert.match(html,new RegExp('id="'+m[1]+'"'),m[1]);
+  }
+  assert.doesNotMatch(html,/tab-buttons|tab-panel|<details/);
+  for(const id of ['productDescription','productIngredients','productStorage','tab-reviews','relatedProducts'])assert.match(html,new RegExp('id="'+id+'"'));
+});
+test('catalogue, product gallery and recommendations cannot letterbox photos',()=>{
+  const css=read('css/storefront.css'), common=read('css/style.css');
+  assert.match(css,/\.gallery-main img\{[^}]*object-fit:cover/);
+  assert.match(css,/\.related-card img[^}]*object-fit:cover/);
+  assert.match(common,/\.product-card \.thumb img\{[^}]*object-fit:cover/);
+  assert.doesNotMatch(css,/object-fit:contain/);
+});

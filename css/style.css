@@ -1950,5 +1950,5 @@ input.input, textarea.input, select.input {
 
 .summary-row[hidden],.promo-remove[hidden] {display:none!important}
 @media(max-width:960px){.checkout-grid>.order-summary-box{grid-row:1}.checkout-grid{gap:24px}}
-/* Preserve all details in the user-supplied product photography. */
-.product-card .thumb img{object-fit:contain}
+/* Keep all catalogue photography flush with its card; no side letterboxing. */
+.product-card .thumb img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}

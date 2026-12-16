@@ -33,65 +33,74 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ---- Full hydration from live product data (initial load + realtime updates) ----
   function renderProduct() {
     document.getElementById("productName").textContent = product.name;
-    document.getElementById("productTagline").textContent = product.tagline;
+    document.getElementById("productCrumb").textContent = product.name;
+    document.getElementById("productTagline").textContent = product.tagline || "";
     document.getElementById("productRating").textContent = product.reviewCount > 0
-      ? `${stars(product.rating)} ${product.rating} (${product.reviewCount} reviews)` : 'New arrival · No reviews yet';
+      ? `${stars(product.rating)} ${product.rating} (${product.reviewCount} reviews)` : 'No reviews yet';
     document.title = `${product.name} | Ludhiana Sweets`;
 
     // Gallery
     const thumbs = document.getElementById("galleryThumbs");
     const mainImg = document.getElementById("galleryMainImg");
 
-    if (!product.images || product.images.length === 0) {
-      mainImg.style.display = "none";
-      thumbs.innerHTML = "";
-    } else {
-      mainImg.style.display = "";
-      thumbs.innerHTML = product.images
-        .map(
-          (img, i) => `
-        <button class="${i === 0 ? "active" : ""}" data-img="${img}" aria-label="View image ${i + 1}">
-          <img src="${img}" alt="" />
-        </button>`
-        )
-        .join("");
-      mainImg.src = product.images[0];
+    const gallery = document.getElementById("galleryMain");
+    const images = product.images || [];
+    thumbs.replaceChildren();
+    mainImg.hidden = images.length === 0;
+    gallery.classList.toggle("gallery-empty", images.length === 0);
+    if (images.length) {
+      const activeImage = images.find(img => mainImg.getAttribute("src") === img) || images[0];
+      mainImg.src = activeImage;
       mainImg.alt = product.name;
-      thumbs.querySelectorAll("button").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          thumbs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          mainImg.src = btn.dataset.img;
+      if (images.length > 1) images.forEach((img, i) => {
+        const btn = document.createElement("button");
+        const thumb = document.createElement("img");
+        btn.type="button";btn.setAttribute("aria-label", "View image " + (i + 1));
+        btn.classList.toggle("active",img === activeImage);
+        btn.setAttribute("aria-pressed",String(img === activeImage));
+        thumb.src=img;thumb.alt="";thumb.loading="lazy";btn.append(thumb);
+        btn.addEventListener("click",()=>{
+          thumbs.querySelectorAll("button").forEach(b=>{
+            b.classList.toggle("active",b===btn);
+            b.setAttribute("aria-pressed",String(b===btn));
+          });
+          mainImg.src=img;
         });
+        thumbs.append(btn);
       });
-    }
+    } else mainImg.removeAttribute("src");
 
     // Weight options
     const weightWrap = document.getElementById("weightOptions");
+    weightWrap.replaceChildren();
     if (!product.prices || product.prices.length === 0) {
-      weightWrap.innerHTML = `<p style="font-size:.85rem;color:rgba(74,44,29,.5);">No packaging options yet — check back soon.</p>`;
+      const message=document.createElement("p");
+      message.textContent="No packaging options available.";
+      weightWrap.append(message);
     } else {
-      weightWrap.innerHTML = product.prices
-        .map(
-          (p) => `<button class="${p.weight === selectedWeight ? "active" : ""}" data-weight="${p.weight}">${p.weight}</button>`
-        )
-        .join("");
-      weightWrap.querySelectorAll("button").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          selectedWeight = btn.dataset.weight;
-          weightWrap.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
+      product.prices.forEach(p=>{
+        const button=document.createElement("button");
+        button.type="button";button.textContent=p.weight;
+        button.classList.toggle("active",p.weight===selectedWeight);
+        button.setAttribute("aria-pressed",String(p.weight===selectedWeight));
+        button.addEventListener("click",()=>{
+          selectedWeight=p.weight;
+          weightWrap.querySelectorAll("button").forEach(b=>{
+            b.classList.toggle("active",b===button);
+            b.setAttribute("aria-pressed",String(b===button));
+          });
           refreshPriceAndStock();
         });
+        weightWrap.append(button);
       });
     }
 
     document.getElementById("productDescription").textContent = product.description || product.tagline || "Description coming soon.";
     renderRelated();
     // Ingredients / storage
-    document.getElementById("productIngredients").innerHTML = product.ingredients
+    document.getElementById("productIngredients").innerHTML = (product.ingredients || [])
       .map((ing) => `<li>${reviewEscape(ing)}</li>`)
-      .join("");
+      .join("") || "<li>Contact us for ingredient information.</li>";
     document.getElementById("productStorage").textContent = product.storageInstructions || "Please contact us for storage guidance.";
 
     refreshPriceAndStock();
@@ -115,6 +124,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const img = document.createElement("img");
         img.src = item.images[0]; img.alt = item.name; img.loading = "lazy"; link.append(img);
       }
+      else { const empty=document.createElement("div");empty.className="related-photo";link.append(empty); }
       const name = document.createElement("h3"); name.textContent = item.name; link.append(name);
       const price = document.createElement("p");
       price.innerHTML = priceMarkup(startingVariant(item), "From ");
@@ -128,6 +138,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stockEl = document.getElementById("stockStatus");
     const addBtn = document.getElementById("addToCartBtn");
     const buyBtn = document.getElementById("buyNowBtn");
+    const max = Math.max(1, Math.min(20, Number(info?.stock)||0));
+    quantity = Math.min(quantity, max);
+    document.getElementById("qtyValue").textContent = quantity;
+    document.getElementById("qtyMinus").disabled = quantity <= 1;
+    document.getElementById("qtyPlus").disabled = !info || quantity >= max;
 
     if (!info) {
       priceEl.textContent = "—";
@@ -173,7 +188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     panel.innerHTML = `
       <div id="reviewsList">${listHtml}</div>
-      <div class="review-form-wrap" style="margin-top:32px;padding-top:24px;border-top:1px solid rgba(74,44,29,.1);max-width:480px;">
+      <div class="review-form-wrap">
         <h3 style="font-size:1.1rem;margin-bottom:14px;">Write a Review</h3>
         <div id="reviewFormMsg" style="font-size:.85rem;margin-bottom:10px;"></div>
         <form id="reviewForm">
@@ -232,38 +247,38 @@ document.addEventListener("DOMContentLoaded", async () => {
   const qtyEl = document.getElementById("qtyValue");
   document.getElementById("qtyMinus").addEventListener("click", () => {
     quantity = Math.max(1, quantity - 1);
-    qtyEl.textContent = quantity;
+    if (product) refreshPriceAndStock();
+    else qtyEl.textContent = quantity;
   });
   document.getElementById("qtyPlus").addEventListener("click", () => {
-    quantity += 1;
-    qtyEl.textContent = quantity;
+    if (!product) return;
+    quantity = Math.max(1, Math.min(quantity + 1, 20, Number(currentPriceInfo()?.stock)||0));
+    refreshPriceAndStock();
   });
 
   // ---- Add to cart / Buy now ----
   function buildCartItem() {
     const info = currentPriceInfo();
+    if (!info || Number(info.stock) < quantity) return null;
     return {
       productId: product.id,
       name: product.name,
-      image: product.images[0],
+      image: product.images?.[0] || "",
       weight: selectedWeight,
       unitPrice: info.price,
       originalUnitPrice: info.originalPrice || info.price,
       quantity,
     };
   }
-  document.getElementById("addToCartBtn").addEventListener("click", () => addToCart(buildCartItem()));
-  document.getElementById("buyNowBtn").addEventListener("click", () => {
-    addToCart(buildCartItem());
-    window.location.href = "checkout.html";
+  document.getElementById("addToCartBtn").addEventListener("click", () => {
+    if (!product) return;
+    const item = buildCartItem(); if (item) addToCart(item);
   });
-
-  // ---- Wishlist (visual only) ----
-  const wishBtn = document.getElementById("wishlistBtn");
-  wishBtn.addEventListener("click", () => {
-    const active = wishBtn.classList.toggle("active");
-    wishBtn.setAttribute("aria-pressed", String(active));
-    wishBtn.textContent = active ? "♥" : "♡";
+  document.getElementById("buyNowBtn").addEventListener("click", () => {
+    if (!product) return;
+    const item = buildCartItem(); if (!item) return;
+    addToCart(item);
+    window.location.href = "checkout.html";
   });
 
   // ---- Load + realtime ----

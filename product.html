@@ -47,54 +47,63 @@
   </header>
 <main id="main-content">
 
-<section class="section" style="padding-top:56px;">
+<section class="product-page">
   <div class="container">
+    <nav class="product-breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="shop.html">Shop</a><span aria-hidden="true">/</span><span id="productCrumb" aria-current="page">Product</span></nav>
     <div class="product-detail-grid">
-      <div class="reveal">
+      <div class="product-gallery">
         <div class="gallery-main" id="galleryMain">
-          <img src="" id="galleryMainImg" alt="" width="500" height="500" style="display:none;" />
+          <img id="galleryMainImg" alt="" width="1198" height="1313" hidden />
         </div>
         <div class="gallery-thumbs" id="galleryThumbs"></div>
       </div>
 
-      <div class="reveal" style="transition-delay:.1s">
-        <div class="rating" id="productRating" style="color:var(--gold);font-size:.9rem;margin-bottom:10px;"></div>
+      <div class="product-buy">
         <h1 id="productName">Loading…</h1>
-        <p id="productTagline" style="color:rgba(74,44,29,.7);margin-top:8px;"></p>
+        <p class="product-tagline" id="productTagline"></p>
+        <div class="rating" id="productRating"></div>
         <p class="product-price" id="productPrice"></p>
+        <p class="stock-status" id="stockStatus" role="status"></p>
 
-        <div class="option-group">
-          <p>Weight</p>
-          <div class="weight-options" id="weightOptions"></div>
-        </div>
-
-        <div class="option-group">
-          <p>Quantity</p>
-          <div class="qty-control" style="display:inline-flex;">
-            <button id="qtyMinus" aria-label="Decrease quantity">−</button>
-            <span id="qtyValue">1</span>
-            <button id="qtyPlus" aria-label="Increase quantity">+</button>
+        <div class="product-options">
+          <div class="option-group">
+            <p>Pack size</p>
+            <div class="weight-options" id="weightOptions"></div>
+          </div>
+          <div class="option-group">
+            <p>Quantity</p>
+            <div class="qty-control">
+              <button type="button" id="qtyMinus" aria-label="Decrease quantity">−</button>
+              <span id="qtyValue">1</span>
+              <button type="button" id="qtyPlus" aria-label="Increase quantity">+</button>
+            </div>
           </div>
         </div>
 
-        <p class="stock-status" id="stockStatus"></p>
-
         <div class="purchase-actions">
-          <button class="btn btn-outline" id="addToCartBtn">Add to Cart</button>
-          <button class="btn btn-gold" id="buyNowBtn">Buy Now</button>
-          <button class="wishlist-btn" id="wishlistBtn" aria-label="Add to wishlist" aria-pressed="false">♡</button>
+          <button type="button" class="btn btn-outline" id="addToCartBtn" disabled>Add to Cart</button>
+          <button type="button" class="btn btn-primary" id="buyNowBtn" disabled>Buy Now</button>
         </div>
-        <section class="product-overview"><h2>About this sweet</h2><p id="productDescription"></p></section>
+        <p class="product-delivery-note">Nationwide delivery · Cash on Delivery available</p>
       </div>
     </div>
 
     <div class="product-information">
-      <section class="info-card" id="tab-ingredients"><h2>Ingredients</h2><ul class="ingredients-list" id="productIngredients"></ul></section>
-      <section class="info-card" id="tab-storage"><h2>Storage &amp; Care</h2><p id="productStorage"></p></section>
-      <section class="info-card" id="tab-delivery"><h2>Delivery Information</h2><p>Delivered fresh within 1–4 days depending on your city. Cash on Delivery available.</p></section>
-      <section class="info-card wide"><h2>Customer Reviews</h2><div id="tab-reviews"></div></section>
+      <section class="product-description">
+        <h2>Product description</h2>
+        <p id="productDescription"></p>
+        <div class="product-ingredients" id="tab-ingredients"><h3>Ingredients</h3><ul class="ingredients-list" id="productIngredients"></ul></div>
+      </section>
+      <div class="product-care">
+        <section id="tab-storage"><h2>Storage &amp; care</h2><p id="productStorage"></p></section>
+        <section id="tab-delivery"><h2>Delivery information</h2><p>Delivered fresh within 1–4 days depending on your city. Cash on Delivery available.</p></section>
+      </div>
+      <section class="product-reviews">
+        <h2>Customer reviews</h2>
+        <div id="tab-reviews" aria-live="polite"><p>Loading reviews…</p></div>
+      </section>
     </div>
-    <section class="related-section"><h2>You May Also Like</h2><div id="relatedProducts" class="related-grid"></div></section>
+    <section class="related-section"><h2>You may also like</h2><div id="relatedProducts" class="related-grid"></div></section>
   </div>
 </section>
 
