@@ -175,7 +175,8 @@ const A = (() => {
     list: [], truncated: false,
     async load() { const r = await api("/api/admin-orders"); const rows = r.orders || []; orders.list = rows.map(normOrder); orders.truncated = rows.length >= ORDER_LIMIT; return orders.list; },
     async transition(orderNumber, status, extra = {}) { await api("/api/admin-orders", { method: "PATCH", body: JSON.stringify({ orderNumber, status, ...extra }) }); },
-    async verifyPrepaid(orderNumber,reference) { await api("/api/admin-orders", { method:"PATCH", body:JSON.stringify({orderNumber,reference,action:"verify_prepaid"}) }); },
+    async verifyPrepaid(orderNumber,reference) { return api("/api/admin-orders", { method:"PATCH", body:JSON.stringify({orderNumber,reference,action:"verify_prepaid"}) }); },
+    async resendPrepaidConfirmation(orderNumber) { return api("/api/admin-orders", { method:"PATCH", body:JSON.stringify({orderNumber,action:"resend_prepaid_confirmation"}) }); },
     async collectCod(orderNumber) { await api("/api/admin-orders", { method: "PATCH", body: JSON.stringify({ orderNumber, action: "collect_cod" }) }); },
     async events(orderId) { const { data, error } = await supabaseClient.from("order_events").select("from_status,to_status,note,created_at").eq("order_id", orderId).order("created_at", { ascending: true }); if (error) throw Error(error.message); return data || []; }
   };

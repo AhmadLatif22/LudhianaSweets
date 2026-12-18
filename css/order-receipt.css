@@ -48,3 +48,11 @@
 .receipt-item-copy{display:flex;gap:10px;min-width:0;align-items:center}
 .receipt-item-copy img{flex:none;width:50px;height:50px;object-fit:cover;border-radius:6px;background:#eee3cf}
 @media print{.site-header,.site-footer,.receipt-actions,#refreshOrder,#referenceForm,.receipt-download-link,.cart-drawer,.cart-overlay{display:none!important}.receipt-grid{display:block}.receipt-card{break-inside:avoid;box-shadow:none;margin:8px 0}.receipt-wrap{padding:0}}
+
+.payment-proof{background:#f6faf6;border:1px solid #cddfcd;border-radius:9px;padding:16px;margin:20px 0;color:#243c2b}
+.payment-proof h3{font-size:1rem;margin:0 0 7px;color:#244c32}
+.payment-proof p{margin:0}
+.payment-proof-button{display:flex;align-items:center;justify-content:center;min-height:46px;width:100%;padding:12px 14px;margin:14px 0 8px;background:#236a42;color:#fff!important;border-radius:7px;font-size:.87rem;font-weight:600;text-align:center;text-decoration:none}
+.payment-proof-button:hover,.payment-proof-button:focus-visible{background:#194e31}
+.payment-proof .payment-proof-note{color:#526853;font-size:.77rem}
+@media print{.payment-proof-button{display:none}}

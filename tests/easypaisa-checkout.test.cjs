@@ -66,12 +66,62 @@ test('private receipt toggles QR and payment status for COD, prepaid, paid and c
     const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{dataset:{},hidden:true,addEventListener(){}}]));
     let init;
     const order={order_number:'LS-20261218-ABCD123456',status,payment_status:payment,payment_method:method,total:1000,subtotal:1000,shipping:0,customer:{fullName:'<Sample>',address:'Test address',city:'Test city'},items:[{name:'Barfi',weight:'500g',quantity:1,unitPrice:1000,image:'images/barfi.png'}]};
-    const context=vm.createContext({URLSearchParams,location:{hash:'#order='+order.order_number+'&token='+'a'.repeat(64)},sessionStorage:{getItem:()=>null},window:{matchMedia:()=>({matches:true})},document:{getElementById:id=>nodes[id],addEventListener:(name,cb)=>{init=cb;}},fetch:async()=>({ok:true,json:async()=>order}),setInterval:()=>1,clearInterval(){}});
+    const context=vm.createContext({URLSearchParams,encodeURIComponent,location:{hash:'#order='+order.order_number+'&token='+'a'.repeat(64)},sessionStorage:{getItem:()=>null},window:{matchMedia:()=>({matches:true})},document:{getElementById:id=>nodes[id],addEventListener:(name,cb)=>{init=cb;}},fetch:async()=>({ok:true,json:async()=>order}),setInterval:()=>1,clearInterval(){}});
     vm.runInContext(source,context);await init();
     assert.equal(nodes.qrPanel.hidden,!showQR);
     assert.equal(nodes.whatsappNote.hidden,status!=='pending_whatsapp_confirmation');
     assert.equal(nodes.receiptGrid.hidden,false);
     assert.match(nodes.receiptDetails.innerHTML,/Shipping address/);
-    if(showQR)assert.equal(nodes.qrAmount.textContent,'Rs 1,000');
+    if(showQR){
+      assert.equal(nodes.qrAmount.textContent,'Rs 1,000');
+      const link=new URL(nodes.paymentProofWhatsApp.href);
+      assert.equal(link.origin,'https://wa.me');assert.equal(link.pathname,'/923296365372');
+      assert.match(link.searchParams.get('text'),/LS-20261218-ABCD123456/);
+      assert.match(link.searchParams.get('text'),/Rs 1,000/);
+      assert(!link.href.includes('a'.repeat(64)));
+    }else assert.equal(nodes.paymentProofWhatsApp.href,undefined);
+  }
+});
+
+test('customer email labels verified EasyPaisa as paid and pending orders as pending',async()=>{
+  const source=read('api/_lib/notifications.js').replace(/^import .*;\n/gm,'').replace(/export /g,'');
+  const sent=[];
+  const context=vm.createContext({console,URLSearchParams,AbortSignal,process:{env:{SITE_URL:'https://ludhianasweets.com',RESEND_API_KEY:'test',RESEND_FROM_EMAIL:'store@example.com'}},fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return {ok:true};}});
+  vm.runInContext(source,context);
+  const order={customer:{fullName:'Sample',email:'customer@example.com',address:'Sample address',city:'Sargodha'},order_number:'LS-20261218-ABCD123456',checkout_token:'private-token',payment_method:'easypaisa',payment_status:'unpaid',status:'pending_payment',total:1000,shipping:0,items:[]};
+  const pending=await context.sendOrderEmail(order,'Payment pending','Awaiting verification');
+  assert.equal(pending.customerAccepted,true);
+  assert.match(sent[0].html,/Payment method:<\/b> EasyPaisa/);
+  assert.match(sent[0].html,/Payment pending<\/b>/);
+  assert.match(sent[0].html,/0329 6365372/);
+  assert.doesNotMatch(sent[0].html,/>Paid<\/b>/);
+  const verified=await context.sendOrderEmail({...order,payment_status:'paid',status:'confirmed'},'Order confirmed','Verified');
+  assert.equal(verified.customerAccepted,true);
+  assert.match(sent[1].html,/Payment method:<\/b> EasyPaisa/);
+  assert.match(sent[1].html,/>Paid<\/b>/);
+  assert.match(sent[1].html,/Amount due:<\/b> Rs 0/);
+  assert.doesNotMatch(sent[1].html,/send your EasyPaisa payment screenshot/i);
+});
+
+test('admin verification sends confirmation only after the database records a paid confirmed order',async()=>{
+  const source=read('api/admin-orders.js').replace(/^import .*;\n/gm,'').replace('export default async function handler','async function handler');
+  const verified={order_number:'LS-test',payment_method:'easypaisa',payment_status:'paid',status:'confirmed',payment_verified_at:'2026-12-18'};
+  for(const scenario of ['unauthorized','rejected','pending','accepted','email_failure','resend_pending','resend_paid']){
+    const calls=[];
+    const order=scenario==='pending'||scenario==='resend_pending'?{...verified,status:'pending_payment',payment_status:'unpaid'}:verified;
+    const context=vm.createContext({console,response:(r,status,body)=>Object.assign(r,{status,body}),adminBackendFailure:()=>({error:'test failure'}),requireAdmin:async()=>scenario==='unauthorized'?null:{supabase:{
+      rpc:async()=>{calls.push('verify');return {data:scenario!=='rejected'};},
+      from:()=>({select:()=>({eq:()=>({single:async()=>({data:order})})})})
+    }},sendOrderEmail:async(o,subject,lead)=>{calls.push('send');assert.equal(o.payment_status,'paid');assert.match(subject,/Order confirmed/);assert.match(lead,/EasyPaisa payment has been verified/);return {customerAccepted:scenario!=='email_failure'};},sendShippedEmail:async()=>{}});
+    vm.runInContext(source,context);
+    const res={};
+    await context.handler({method:'PATCH',body:{action:scenario.startsWith('resend')?'resend_prepaid_confirmation':'verify_prepaid',orderNumber:'LS-test',reference:'EP-1234'}},res);
+    if(scenario==='unauthorized'){assert.equal(res.status,403);assert.deepEqual(calls,[]);}
+    if(scenario==='rejected'){assert.equal(res.status,409);assert.deepEqual(calls,['verify']);}
+    if(scenario==='pending'){assert.equal(res.body.emailAccepted,false);assert.deepEqual(calls,['verify']);}
+    if(scenario==='accepted'){assert.equal(res.body.emailAccepted,true);assert.deepEqual(calls,['verify','send']);}
+    if(scenario==='email_failure'){assert.equal(res.status,200);assert.equal(res.body.emailAccepted,false);assert.deepEqual(calls,['verify','send']);}
+    if(scenario==='resend_pending'){assert.equal(res.status,409);assert.deepEqual(calls,[]);}
+    if(scenario==='resend_paid'){assert.equal(res.body.emailAccepted,true);assert.deepEqual(calls,['send']);}
   }
 });

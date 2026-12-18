@@ -33,19 +33,21 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const whatsapp=o.status==='pending_whatsapp_confirmation';
     $('receiptNumber').textContent='Order '+o.order_number;
     $('successHeading').textContent=cancelled?'Order cancelled':c.fullName?'Thank you, '+c.fullName+'!':'Thank you for your order!';
-    $('successSubtitle').textContent=cancelled?'This order has been cancelled.':pending?'Your order is saved. Complete your payment to continue.':whatsapp?'Your order has been received. Please confirm it on WhatsApp.':'Your order details and latest status are below.';
+    $('successSubtitle').textContent=cancelled?'This order has been cancelled.':pending?'Your order is saved. Pay and send your payment screenshot for verification.':whatsapp?'Your order has been received. Please confirm it on WhatsApp.':'Your order details and latest status are below.';
     const badge=$('receiptStatus');badge.hidden=false;badge.textContent=statusLabel(o.status);badge.dataset.state=cancelled?'cancelled':paid?'paid':'pending';
     $('receiptGrid').hidden=false;
     $('paymentTitle').textContent=cancelled?'Order cancelled':pending?'Payment pending':whatsapp?'Confirm your order':paid?(Number(o.total)===0?'No payment due':'Payment received'):'Payment on delivery';
-    $('paymentMessage').textContent=cancelled?(paid&&online?'Your payment was recorded. Contact us about any refund.':'No payment is requested for this cancelled order.'):pending?'Pay securely using the merchant QR below. Your payment remains pending until our team verifies it.':whatsapp?'Check your WhatsApp for our order confirmation message.':paid?(Number(o.total)===0?'Your discounts cover the entire order.':'Your payment has been recorded by the store.'):'Please pay '+fmt(o.total)+' when your order arrives.';
+    $('paymentMessage').textContent=cancelled?(paid&&online?'Your payment was recorded. Contact us about any refund.':'No payment is requested for this cancelled order.'):pending?'Pay using the merchant QR below, then send the payment screenshot to our WhatsApp. Your order remains pending until our team verifies the payment.':whatsapp?'Check your WhatsApp for our order confirmation message.':paid?(Number(o.total)===0?'Your discounts cover the entire order.':online?'Your EasyPaisa payment has been verified. Your order is confirmed.':'Your payment has been recorded by the store.'):'Please pay '+fmt(o.total)+' when your order arrives.';
     $('whatsappNote').hidden=!whatsapp;
     $('whatsappNote').textContent=whatsapp?'If you do not receive the confirmation message, contact us with your order number. Do not place a duplicate order.':'';
     $('qrPanel').hidden=!pending;
     if(pending){
       $('qrAmount').textContent=fmt(o.total);
+      // Only the order number and amount are shared; never include the private receipt token or address.
+      $('paymentProofWhatsApp').href='https://wa.me/923296365372?text='+encodeURIComponent('Hello Ludhiana Sweets! I have made an EasyPaisa payment for order '+o.order_number+' (amount '+fmt(o.total)+'). Please find my payment screenshot attached and verify my order.');
       const input=$('paymentReference');
       if(!input.dataset.edited&&!submitting)input.value=o.payment_reference||'';
-      if(!submitting)$('referenceFeedback').textContent=o.payment_reference?'Reference '+o.payment_reference+' saved. Awaiting store verification.':'';
+      if(!submitting)$('referenceFeedback').textContent=o.payment_reference?'Reference '+o.payment_reference+' saved. Please also send your payment screenshot on WhatsApp. Your payment is awaiting verification.':'';
     }
     const shipping=o.shipping?fmt(o.shipping):'Free delivery';
     $('receiptDetails').innerHTML=block('Contact information',c.email||o.customer_name)+block('Shipping address',address(c,c.phone))+block('Shipping method',shipping)+block('Billing address',billing.sameAsShipping===false?address(billing):address(c,c.phone))+block('Payment method',paymentLabel(o.payment_method))+
@@ -72,7 +74,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const reference=$('paymentReference').value.trim();
     if(!/^[A-Za-z0-9][A-Za-z0-9_/-]{2,79}$/.test(reference)){$('referenceFeedback').textContent='Enter a valid transaction reference.';return;}
     submitting=true;$('referenceSubmit').disabled=true;$('paymentReference').disabled=true;
-    try{await request({action:'submit_payment_reference',reference});delete $('paymentReference').dataset.edited;$('referenceFeedback').textContent='Reference saved. Payment is still pending verification.';}
+    try{await request({action:'submit_payment_reference',reference});delete $('paymentReference').dataset.edited;$('referenceFeedback').textContent='Reference saved. Please send your payment screenshot on WhatsApp. Payment is still pending verification.';}
     catch(err){$('referenceFeedback').textContent=err.message;return;}
     finally{submitting=false;$('referenceSubmit').disabled=false;$('paymentReference').disabled=false;}
     await update();

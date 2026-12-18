@@ -70,8 +70,14 @@
           <div class="receipt-due"><span>Amount to pay</span><strong id="qrAmount"></strong></div>
           <img class="merchant-qr" src="images/payments/easypaisa-qr.webp" width="1080" height="720" alt="Ludhiana Sweets official EasyPaisa payment QR. Merchant till 999136156." />
           <a class="receipt-download-link" href="images/payments/easypaisa-qr.webp" download="Ludhiana-Sweets-EasyPaisa.webp">Save QR image</a>
-          <ol class="receipt-instructions"><li>Scan the QR with the EasyPaisa app (or save the image for use on your phone).</li><li>Check the merchant is Ludhiana Sweets and pay the exact amount shown.</li><li>Enter the transaction reference below so we can verify your payment.</li></ol>
-          <form id="referenceForm"><label for="paymentReference">Transaction reference / ID</label><div class="receipt-form-row"><input id="paymentReference" required maxlength="80" autocomplete="off" placeholder="Enter transaction ID" /><button type="submit" class="btn btn-primary" id="referenceSubmit">Submit reference</button></div></form>
+          <ol class="receipt-instructions"><li>Scan the QR with the EasyPaisa app (or save the image for use on your phone).</li><li>Check the merchant is Ludhiana Sweets and pay the exact amount shown.</li><li>Take a screenshot of the successful EasyPaisa transaction and send it to our WhatsApp with your order number.</li></ol>
+          <div class="payment-proof">
+            <h3>Send your payment screenshot</h3>
+            <p>WhatsApp your payment receipt to <strong>0329 6365372</strong>. Include your order number so we can match your payment. We will verify the transaction, confirm your order and send your confirmation email.</p>
+            <a id="paymentProofWhatsApp" class="payment-proof-button" href="https://wa.me/923296365372" target="_blank" rel="noopener noreferrer">Send screenshot on WhatsApp</a>
+            <p class="payment-proof-note">Attach the screenshot in the chat before sending. Never share your PIN or OTP.</p>
+          </div>
+          <form id="referenceForm"><label for="paymentReference">Transaction reference / ID (optional)</label><div class="receipt-form-row"><input id="paymentReference" required maxlength="80" autocomplete="off" placeholder="Enter transaction ID" /><button type="submit" class="btn btn-primary" id="referenceSubmit">Submit reference</button></div></form>
           <p id="referenceFeedback" role="status" aria-live="polite"></p>
         </div>
         <p id="whatsappNote" hidden></p>

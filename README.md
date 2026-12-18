@@ -60,8 +60,8 @@ npm test
 Apply `sql/easypaisa-checkout.sql` once in the Supabase SQL Editor **after** the existing discounts and shipping migrations. The website will keep EasyPaisa disabled until the new database functions are installed. The original merchant QR is in `images/payments/easypaisa-qr.webp`. Confirm it belongs to the production merchant account before enabling payment.
 
 - COD: Rs 200 shipping, the existing WhatsApp confirmation workflow.
-- EasyPaisa QR: Rs 0 shipping. The customer receives a private order receipt with the payable amount and QR, then can submit a transaction reference. This does not mark the order paid.
-- Admin > Orders > Payment pending: compare the order amount and transaction reference with the actual merchant statement; then use **Verify payment & confirm order**. Until then the order cannot be dispatched. Zero-total prepaid orders (after discounts) require no payment.
+- EasyPaisa QR: Rs 0 shipping. The customer receives a private order receipt with the payable amount and QR, then sends the payment screenshot to our WhatsApp (0329 6365372). An optional website transaction reference is not proof of payment.
+- Admin > Orders > Payment pending: compare the order amount and transaction reference with the actual merchant statement; then use **Verify payment & confirm order**. After successful verification, the customer receives an order confirmation email showing EasyPaisa, Paid, and Rs 0 due. Use Resend paid confirmation email if the email provider fails. Until verification the order cannot be dispatched. Zero-total prepaid orders (after discounts) require no payment.
 - Pending prepaid orders reserve stock. Cancel abandoned orders to release that stock. Any refund for a cancelled paid order is a separate manual operation.
 - No payment gateway or automatic payment reconciliation is included. JazzCash and card checkout choices are removed until supported.
 

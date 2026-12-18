@@ -1,5 +1,13 @@
 import {requireAdmin,response,adminBackendFailure} from './_lib/server.js';
 import {sendOrderEmail,sendShippedEmail} from './_lib/notifications.js';
+async function sendPaidConfirmation(order) {
+  // Use only the persisted payment state; a submitted screenshot or reference is not proof of payment.
+  if(!order||order.payment_method!=='easypaisa'||order.payment_status!=='paid'||!['confirmed','processing','out_for_delivery','delivered'].includes(order.status))return false;
+  try{
+    const result=await sendOrderEmail(order,'Order confirmed — '+order.order_number,'Thank you! Your EasyPaisa payment has been verified and your order is confirmed. No payment is due on delivery.');
+    return result?.customerAccepted===true;
+  }catch(e){console.error('Payment confirmation email failed:',e.message);return false;}
+}
 const ALLOWED = new Set(['confirmed','processing','out_for_delivery','delivered','cancelled']);
 export default async function handler(req,res) {
   if (!['GET','PATCH'].includes(req.method)) return response(res,405,{error:'Method not allowed'});
@@ -20,8 +28,16 @@ export default async function handler(req,res) {
       if(error)return response(res,409,{error:error.code==='23505'?'This transaction reference has already been verified for another order.':'Payment could not be verified. Check the order and try again.'});
       if(!data)return response(res,409,{error:'Only pending unpaid EasyPaisa orders can be verified.'});
       const {data:order}=await db.from('orders').select('*').eq('order_number',orderNumber).single();
-      if(order)try{await sendOrderEmail(order,'Payment verified — '+orderNumber,'Your EasyPaisa payment has been verified. Your order is confirmed.');}catch(e){console.error('Payment email failed:',e.message);}
-      return response(res,200,{ok:true});
+      const emailAccepted=await sendPaidConfirmation(order);
+      return response(res,200,{ok:true,emailAccepted});
+    }
+    if(action==='resend_prepaid_confirmation'){
+      if(typeof orderNumber!=='string')return response(res,400,{error:'Invalid order number'});
+      const {data:order,error}=await db.from('orders').select('*').eq('order_number',orderNumber).single();
+      if(error||!order||order.payment_method!=='easypaisa'||order.payment_status!=='paid'||!order.payment_verified_at||!['confirmed','processing','out_for_delivery','delivered'].includes(order.status))return response(res,409,{error:'Only verified paid EasyPaisa orders can receive this confirmation.'});
+      const emailAccepted=await sendPaidConfirmation(order);
+      if(!emailAccepted)return response(res,503,{error:'The email provider could not accept the confirmation. Check your email configuration and try again.'});
+      return response(res,200,{ok:true,emailAccepted:true});
     }
     if (action==='collect_cod') {
       if(typeof orderNumber!=='string')return response(res,400,{error:'Invalid order number'});

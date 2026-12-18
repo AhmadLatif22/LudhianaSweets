@@ -9,24 +9,38 @@ export function orderTrackLink(order) {
 }
 async function sendHtml(order, subject, html) {
   const key = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
-  if (!key || !from) return {ok:false, reason:'Email not configured'};
+  if (!key || !from) return {ok:false, customerAccepted:false, reason:'Email not configured'};
   const sends = [order.customer.email, process.env.ADMIN_EMAIL].filter(Boolean);
-  let ok = true;
+  let ok = true, customerAccepted = false;
   for (const address of new Set(sends)) {
     try {
       const r = await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(3000),headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:[address],subject,html})});
+      if (address === order.customer.email) customerAccepted=r.ok;
       if (!r.ok) {console.error('Resend response:',r.status);ok=false;}
     } catch (e) {console.error('Resend unavailable',e.message);ok=false;}
   }
-  return {ok};
+  return {ok,customerAccepted};
 }
 export async function sendOrderEmail(order, subject, lead) {
   const list = (order.items || []).map(item => `<li>${escapeHtml(item.name)} (${escapeHtml(item.weight)}) × ${Number(item.quantity)}</li>`).join('');
   const link = orderTrackLink(order);
+  const paid=order.payment_status==='paid';
+  const paymentMethod=({easypaisa:'EasyPaisa',cod:'Cash on Delivery',jazzcash:'JazzCash',card:'Card'})[order.payment_method]||order.payment_method||'Not specified';
+  const paymentStatus=paid?'Paid':order.status==='cancelled'?'Not collected':order.payment_method==='easypaisa'?'Payment pending':'Unpaid';
+  const pkr=n=>'Rs '+Number(n||0).toLocaleString('en-PK');
+  const paymentProof=order.payment_method==='easypaisa'&&!paid&&order.status==='pending_payment'
+    ?'<p>Please send your EasyPaisa payment screenshot and order number to WhatsApp <a href="https://wa.me/923296365372">0329 6365372</a>. We will verify your payment before confirming your order.</p>':'';
   const html = `<div style="font-family:Arial,sans-serif;color:#4a2c1d;max-width:600px;margin:auto">
   <h1>Ludhiana Sweets</h1><p>Hi ${escapeHtml(order.customer.fullName)},</p><p>${escapeHtml(lead)}</p>
   <p><b>Order ${escapeHtml(order.order_number)}</b></p><ul>${list}</ul>
-  <p>Total: Rs ${Number(order.total).toLocaleString('en-PK')}</p>
+  <div style="background:#faf5e9;border:1px solid #e4d7c0;border-radius:8px;padding:16px;margin:16px 0">
+    <p style="margin:0 0 8px"><b>Payment method:</b> ${escapeHtml(paymentMethod)}</p>
+    <p style="margin:0 0 8px"><b>Payment status:</b> <b style="color:${paid?'#236a42':'#795216'}">${escapeHtml(paymentStatus)}</b></p>
+    <p style="margin:0 0 8px"><b>Delivery:</b> ${Number(order.shipping)===0?'Free':pkr(order.shipping)}</p>
+    <p style="margin:0 0 8px"><b>Order total:</b> ${pkr(order.total)}</p>
+    ${paid?'<p style="margin:0"><b>Amount due:</b> Rs 0</p>':''}
+  </div>
+  ${paymentProof}
   ${link ? `<p><a href="${escapeHtml(link)}">Track your order securely</a></p>` : ''}
   <p>Delivery: ${escapeHtml(order.customer.address)}, ${escapeHtml(order.customer.city)}</p></div>`;
   return sendHtml(order, subject, html);

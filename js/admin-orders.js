@@ -117,7 +117,8 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
         ${isShipped ? `<label class="muted" style="display:flex;gap:8px;align-items:center;font-size:.84rem;margin:2px 0 8px"><input type="checkbox" class="cb" id="dNotify" checked /> Email the customer the updated tracking details</label>` : ""}
         <div class="err" id="dErr" role="alert" hidden></div>
         <div class="steps"><button class="btn gold" data-go="out_for_delivery">${icon("truck")}${isShipped ? "Save shipping details" : "Mark as shipped &amp; email customer"}</button></div></div>` : ""}
-      ${pendingPrepaid ? `<div class="sec"><h3>Verify EasyPaisa payment</h3><p class="muted" style="font-size:.84rem">Check your merchant transaction history: confirm receipt of <b>${pkr(o.total)}</b> and match the transaction reference. A reference submitted by a customer is not proof of payment.</p><div class="field"><label for="verifyRef">Transaction reference</label><input class="input" id="verifyRef" maxlength="80" value="${esc(o.paymentReference||"")}" placeholder="Merchant transaction ID" /></div><button class="btn gold" id="verifyPrepaid">Verify payment &amp; confirm order</button></div>` : ""}
+      ${pendingPrepaid ? `<div class="sec"><h3>Verify EasyPaisa payment</h3><p class="muted" style="font-size:.84rem">Check your merchant transaction history: confirm receipt of <b>${pkr(o.total)}</b> and match the transaction reference. Match the screenshot sent to our WhatsApp against the actual merchant statement. A screenshot or reference submitted by a customer is not proof of payment.</p><div class="field"><label for="verifyRef">Transaction reference</label><input class="input" id="verifyRef" maxlength="80" value="${esc(o.paymentReference||"")}" placeholder="Merchant transaction ID" /></div><button class="btn gold" id="verifyPrepaid">Verify payment &amp; confirm order</button></div>` : ""}
+      ${o.paymentMethod==="easypaisa"&&o.paymentStatus==="paid"&&o.paymentVerifiedAt&&["confirmed","processing","out_for_delivery","delivered"].includes(o.status)?`<div class="sec"><h3>Payment confirmation email</h3><button class="btn" id="resendPrepaidConfirmation">Resend paid confirmation email</button></div>`:""}
       ${next.length || codDue ? `<div class="sec"><h3>Next step</h3>
         <div class="steps">
           ${mainAction ? `<button class="btn primary" data-go="${mainAction}">${esc(primary[mainAction][0])}</button>` : ""}
@@ -138,6 +139,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
     A.$("[data-x2]", d.footer).onclick = () => d.close(); A.$("#print", d.footer).onclick = () => printInvoice(o);
     A.$("[data-copy]", d.body)?.addEventListener("click", () => navigator.clipboard?.writeText(`${c.fullName}\n${c.phone}\n${c.address}\n${c.city} ${c.postalCode || ""}`.trim()).then(() => A.toast("Address copied")));
     A.$$("[data-go]", d.body).forEach((b) => (b.onclick = () => act(o, b.dataset.go, b)));
+    A.$("#resendPrepaidConfirmation",d.body)?.addEventListener("click",e=>resendPrepaidConfirmation(o,e.currentTarget));
     A.$("#verifyPrepaid",d.body)?.addEventListener("click",e=>verifyPrepaid(o,e.currentTarget));
     A.$("#collect", d.body)?.addEventListener("click", (e) => collect(o, e.currentTarget));
     A.orders.events(o.id).then((ev) => {
@@ -162,9 +164,14 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
   async function verifyPrepaid(o,btn) {
     const ref=A.$("#verifyRef",drawerCtl.body).value.trim();
     if(!/^[A-Za-z0-9][A-Za-z0-9_/-]{2,79}$/.test(ref))return A.toast("Enter the merchant transaction reference.","error");
-    if(!(await A.confirmBox({title:"Confirm verified EasyPaisa payment?",message:`I checked the merchant statement and received ${pkr(o.total)} for ${o.orderNumber}, reference ${ref}. This will mark the order paid and confirmed.`,confirm:"Yes, verify payment"})))return;
+    if(!(await A.confirmBox({title:"Confirm verified EasyPaisa payment?",message:`I checked the merchant statement and received ${pkr(o.total)} for ${o.orderNumber}, reference ${ref}. This will mark the order paid and confirmed, and send a confirmation email.`,confirm:"Yes, verify payment"})))return;
     btn.disabled=true;
-    try{await A.orders.verifyPrepaid(o.orderNumber,ref);await refreshAfter(o.orderNumber,"Payment verified and order confirmed");}catch(e){btn.disabled=false;A.toast(e.message,"error");}
+    try{const result=await A.orders.verifyPrepaid(o.orderNumber,ref);await refreshAfter(o.orderNumber,result.emailAccepted?"Payment verified and order confirmed. Email accepted.":"Payment verified and order confirmed.");if(!result.emailAccepted)A.toast("Confirmation email was not accepted. Use Resend paid confirmation email.","error");}catch(e){btn.disabled=false;A.toast(e.message,"error");}
+  }
+  async function resendPrepaidConfirmation(o,btn){
+    if(!(await A.confirmBox({title:"Resend payment confirmation?",message:"Send the paid EasyPaisa order confirmation email again to "+(o.customer.email||"the customer")+".",confirm:"Resend email"})))return;
+    btn.disabled=true;
+    try{await A.orders.resendPrepaidConfirmation(o.orderNumber);A.toast("Confirmation email accepted by provider.");}catch(e){A.toast(e.message,"error");}finally{btn.disabled=false;}
   }
   async function collect(o, btn) {
     if (!(await A.confirmBox({ title: "Record cash collected?", message: `Confirm you received ${pkr(o.total)} in cash for ${o.orderNumber}.`, confirm: "Yes, collected" }))) return;

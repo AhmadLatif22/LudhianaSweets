@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     method=methodName;form.elements.paymentMethod.value=method;displayError('');
     options.forEach(opt=>{const active=opt.dataset.method===method;opt.classList.toggle('active',active);opt.setAttribute('aria-pressed',String(active));});
     shippingOptions.forEach(opt=>opt.classList.toggle('active',opt.dataset.shippingType===(method==='cod'?'cod':'prepaid')));
-    notice.textContent=method==='cod'?'Rs 200 delivery charge applies to Cash on Delivery. We will request confirmation on WhatsApp.':'Free delivery. Scan the EasyPaisa QR after placing your order, then enter your transaction reference. Payment is verified by the store.';
+    notice.textContent=method==='cod'?'Rs 200 delivery charge applies to Cash on Delivery. We will request confirmation on WhatsApp.':'Free delivery. Scan the EasyPaisa QR after placing your order, then send the payment screenshot to our WhatsApp. We will confirm your order after verifying payment.';
     if(changed)couponController.refresh();else renderSummary();
   }
   options.forEach(opt=>opt.addEventListener('click',()=>{

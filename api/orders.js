@@ -36,7 +36,7 @@ export default async function handler(req,res) {
             } catch(e) {console.error('WhatsApp send failed:',e.message);}
           })(),
           (async()=>{
-            try {await sendOrderEmail(order,`We received your order ${order.order_number}`,order.payment_method==='cod'?'Your order is awaiting WhatsApp confirmation. We will prepare it after you confirm.':order.payment_status==='paid'?'Your order is confirmed. No payment is due.':'Your EasyPaisa payment is pending. Open your secure order link to view the QR and submit your transaction reference. We will prepare your order after verifying payment.');} catch(e) {console.error('Order email failed:',e.message);}
+            try {await sendOrderEmail(order,order.payment_method==='easypaisa'?(order.payment_status==='paid'?'Order confirmed — ':'Payment pending — ')+order.order_number:`We received your order ${order.order_number}`,order.payment_method==='cod'?'Your order is awaiting WhatsApp confirmation. We will prepare it after you confirm.':order.payment_status==='paid'?'Your order is confirmed. No payment is due.':'Your EasyPaisa payment is pending. Open your secure order link to view the QR, pay the amount shown and send your screenshot to our WhatsApp. We will confirm the order and email you after verifying your payment.');} catch(e) {console.error('Order email failed:',e.message);}
           })()
         ]);
       }
