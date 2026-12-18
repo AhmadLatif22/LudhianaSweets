@@ -6,8 +6,7 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
   main.innerHTML = `<div class="page-head"><div><h1>Overview</h1><p>How the shop is doing, and what needs you today.</p></div></div>
     <div class="grid g4">${'<div class="card kpi"><div class="skel" style="width:50%"></div><div class="skel" style="height:28px;width:70%;margin:10px 0"></div></div>'.repeat(4)}</div>`;
 
-  const pendingReviews = async () => { const r = await supabaseClient.from("reviews").select("id", { count: "exact", head: true }).eq("approved", false); return r.count || 0; };
-  const [orders, products, reviewsPending] = await Promise.all([A.orders.load(), A.catalog.load(), pendingReviews().catch(() => 0)]);
+  const [orders, products] = await Promise.all([A.orders.load(), A.catalog.load()]);
   const compact = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)));
   const oldest = orders.length ? orders[orders.length - 1].ts : Infinity;
   const covers = (t) => !A.orders.truncated || oldest <= t;
@@ -95,7 +94,7 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
     <div class="card"><div class="card-h"><h2>Stock to review</h2><a class="btn sm" href="inventory.html">Open inventory</a></div>
       ${lowVariants.length ? lowVariants.slice(0, 6).map(({ pr, v }) => `<div class="list-row">${thumb(pr.images[0])}<div class="grow"><div class="t1">${esc(pr.name)} · ${esc(v.weight)}</div><div class="t2">${num(v.stock)} left</div></div>${A.stockBadge(A.catalog.variantState(v))}</div>`).join("") : `<div class="empty">${icon("check")}<h3>Stock looks healthy</h3><p>No sizes at or below ${A.lowStockLimit()} units.</p></div>`}
     </div>
-    ${reviewsPending ? `<a class="note mt" href="reviews.html">${icon("star")}<span>${reviewsPending} customer review${reviewsPending > 1 ? "s are" : " is"} waiting for approval.</span></a>` : ""}`;
+    `;
 
     drawChart(days);
     A.$$("[data-range]", main).forEach((b) => (b.onclick = () => { range = Number(b.dataset.range); A.store.set("range", range); draw(); }));

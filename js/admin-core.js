@@ -228,11 +228,8 @@ const A = (() => {
   }
   async function refreshBadges() {
     try {
-      const [o, r] = await Promise.all([
-        supabaseClient.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "pending_whatsapp_confirmation", "pending_payment"]),
-        supabaseClient.from("reviews").select("id", { count: "exact", head: true }).eq("approved", false)
-      ]);
-      setBadge("orders", o.count || 0); setBadge("reviews", r.count || 0);
+      const o = await supabaseClient.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "pending_whatsapp_confirmation", "pending_payment"]);
+      setBadge("orders", o.count || 0); setBadge("reviews", 0);
     } catch { /* badges are cosmetic */ }
   }
 

@@ -5,7 +5,6 @@
 
    Exposes:
      PRODUCTS                    (array — populated once loadProducts() resolves)
-     REVIEWS                      (static demo reviews — not database-backed yet)
      loadProducts()               async — fills PRODUCTS from Supabase
      getProductBySlug(slug)       sync — reads from the already-loaded PRODUCTS
      subscribeToProductChanges(cb) sets up Supabase Realtime; cb runs on any change
@@ -13,9 +12,6 @@
    ========================================================================== */
 
 let PRODUCTS = [];
-
-// Real customer reviews are loaded from Supabase; never show invented testimonials.
-const REVIEWS = [];
 
 // Shown only if Supabase isn't configured yet, or a query fails, so pages
 // never render completely empty during setup.

@@ -4,39 +4,8 @@
    ========================================================================== */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // ---- Testimonials: only real, approved customer reviews ----
-  const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const wrap = document.getElementById("testimonialWrap");
-  if (wrap) {
-    if (!REVIEWS.length) {
-      wrap.innerHTML = `<div class="testimonial-card"><p>Verified customer feedback will appear here as reviews arrive.</p></div>`;
-    } else {
-    let index = 0;
-    function renderTestimonial() {
-      const r = REVIEWS[index];
-      wrap.innerHTML = `
-        <div class="testimonial-card">
-          <div class="testimonial-stars">${stars(r.rating)}</div>
-          <p>"${safe(r.comment)}"</p>
-          <p class="name">${safe(r.name)}</p>
-        </div>
-        <div class="testimonial-dots">
-          ${REVIEWS.map((_, i) => `<button aria-label="Show testimonial ${i + 1}" class="${i === index ? "active" : ""}" data-i="${i}"></button>`).join("")}
-        </div>`;
-      wrap.querySelectorAll(".testimonial-dots button").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          index = Number(btn.dataset.i);
-          renderTestimonial();
-        });
-      });
-    }
-    renderTestimonial();
-    setInterval(() => {
-      index = (index + 1) % REVIEWS.length;
-      renderTestimonial();
-    }, 5000);
-    }
-  }
+  const safe=reviewEscape;
+  initTestimonials();
 
   // ---- Products: horizontal carousel ----
   initProductCarousel(safe);
@@ -82,6 +51,89 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Newsletter registration is temporarily unavailable. Please contact the store for updates.", true);
   });
 });
+
+/* Real testimonials from all products, newest first, looping continuously. */
+function nextTestimonialIndex(index, count, step=1) {
+  return count ? ((index + step) % count + count) % count : 0;
+}
+async function initTestimonials() {
+  const wrap = document.getElementById("testimonialWrap");
+  if (!wrap) return;
+  let reviews = [], products = new Map(), index = 0, loading = false, refreshAgain = false, loaded = false;
+  let displayedIds = "";
+  wrap.innerHTML = '<div class="testimonial-card" id="testimonialCard"><p>Loading customer reviews…</p></div><div class="testimonial-dots" id="testimonialNavigation" hidden></div>';
+  const card = document.getElementById("testimonialCard");
+  const nav = document.getElementById("testimonialNavigation");
+  function render() {
+    const r = reviews[index];
+    if (!r) {
+      card.innerHTML = '<p>No customer reviews yet. Share your experience on any product page.</p>';
+      nav.hidden = true; nav.replaceChildren(); displayedIds = ""; return;
+    }
+    const product = products.get(r.product_id);
+    card.innerHTML = `
+      <div class="testimonial-stars" aria-label="${Number(r.rating)} out of 5 stars">${starsMarkup(r.rating)}</div>
+      <p class="testimonial-comment">“${reviewEscape(r.comment || "")}”</p>
+      <p class="name">${reviewEscape(r.name)}</p>
+      <p class="testimonial-product">${product ? `<a href="product.html?slug=${encodeURIComponent(product.slug)}">${reviewEscape(product.name)}</a>` : "Customer review"}</p>`;
+    nav.hidden = reviews.length <= 1;
+    if (reviews.length <= 1) { nav.replaceChildren(); displayedIds = ""; return; }
+    const ids = reviews.map(r => r.id).join(",");
+    if (ids !== displayedIds) {
+      displayedIds = ids;
+      nav.innerHTML = reviews.length <= 10
+        ? reviews.map((_,i) => `<button type="button" aria-label="Show review ${i+1}" data-i="${i}"></button>`).join("")
+        : '<button type="button" class="testimonial-step" data-step="-1" aria-label="Previous review">‹</button><span class="testimonial-count"></span><button type="button" class="testimonial-step" data-step="1" aria-label="Next review">›</button>';
+    }
+    nav.querySelectorAll("[data-i]").forEach(btn => {
+      const active = Number(btn.dataset.i) === index;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const count = nav.querySelector(".testimonial-count");
+    if (count) count.textContent = `${index+1} / ${reviews.length}`;
+  }
+  nav.addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    index = btn.dataset.i !== undefined ? Number(btn.dataset.i) : nextTestimonialIndex(index, reviews.length, Number(btn.dataset.step));
+    render();
+  });
+  async function refresh() {
+    if (loading) { refreshAgain = true; return; }
+    loading = true;
+    try {
+      const [rows, catalogue] = await Promise.all([
+        loadReviewRows(),
+        isDatabaseConnected() ? supabaseClient.from("products").select("id,name,slug") : Promise.resolve({data:[]})
+      ]);
+      const currentId = reviews[index]?.id;
+      // Deduplicate in case a new row was inserted while paginating.
+      reviews = [...new Map(rows.map(r => [r.id,r])).values()];
+      if (!catalogue.error) products = new Map((catalogue.data || []).map(p => [p.id,p]));
+      const currentIndex = reviews.findIndex(r => r.id === currentId);
+      index = currentIndex >= 0 ? currentIndex : 0;
+      loaded = true;
+      render();
+    } catch (error) {
+      console.warn("Customer reviews unavailable", error.message);
+      if (!loaded) card.innerHTML = '<p>Customer reviews are temporarily unavailable. Please check back soon.</p>';
+    } finally {
+      loading = false;
+      if (refreshAgain) { refreshAgain = false; refresh(); }
+    }
+  }
+  subscribeToReviews(refresh);
+  await refresh();
+  setInterval(() => {
+    if (document.hidden || reviews.length < 2 || card.contains(document.activeElement)) return;
+    index = nextTestimonialIndex(index, reviews.length);
+    render();
+  }, 5000);
+  // Poll as a fallback when realtime is disconnected or delete events are not delivered.
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+}
 
 /* --------------------------------------------------------------------------
    Home page product carousel (horizontal scroll with snap + arrow buttons)

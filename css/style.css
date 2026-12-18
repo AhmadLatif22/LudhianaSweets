@@ -2048,3 +2048,14 @@ input.input, textarea.input, select.input {
   .checkout-final-total strong:last-child{white-space:nowrap;color:#785022}
 }
 @media(prefers-reduced-motion:reduce){.payment-disclosure svg{transition:none}}
+
+/* Customer Love — real reviews from the entire shop */
+.testimonial-card .testimonial-comment { overflow-wrap: anywhere; white-space: pre-line; }
+.testimonial-card .testimonial-product { margin-top: 6px; font: 500 .85rem var(--font-body, sans-serif); color: rgba(74,44,29,.72); }
+.testimonial-product a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.testimonial-dots[hidden] { display: none; }
+.testimonial-dots { align-items: center; flex-wrap: wrap; }
+.testimonial-dots button:not(.testimonial-step) { box-sizing: content-box; border: 7px solid transparent; background-clip: padding-box; }
+.testimonial-dots button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.testimonial-dots .testimonial-step { width: 34px; height: 34px; background: transparent; color: #4a2c1d; border: 1px solid rgba(200,155,60,.45); font-size: 1.4rem; }
+.testimonial-count { color: #4a2c1d; font-size: .85rem; }

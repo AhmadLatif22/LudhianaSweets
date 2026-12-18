@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let quantity = 1;
   let reviewFormRating = 5;
   let reviewsChannel;
+  let reviewsProductId, reviewRows = [], reviewRequest = 0;
 
   function pickProduct() {
     product = slug ? getProductBySlug(slug) : PRODUCTS[0];
@@ -104,13 +105,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("productStorage").textContent = product.storageInstructions || "Please contact us for storage guidance.";
 
     refreshPriceAndStock();
-    renderReviewsTab();
-
-    // Re-subscribe to this product's reviews (in case the product changed)
-    if (reviewsChannel && typeof reviewsChannel.unsubscribe === "function") {
-      reviewsChannel.unsubscribe();
+    if (reviewsProductId !== product.id) {
+      reviewsProductId = product.id;
+      reviewRows = [];
+      buildReviewsForm();
+      refreshReviews();
+      if (!reviewsChannel) {
+        reviewsChannel = subscribeToReviews(refreshReviews);
+        setInterval(() => { if (!document.hidden && product) refreshReviews(); }, 30000);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden && product) refreshReviews(); });
+      }
     }
-    reviewsChannel = subscribeToReviews(product.id, renderReviewsTab);
   }
 
   function renderRelated() {
@@ -167,34 +172,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // ---- Reviews tab: list + "write a review" form (text + optional photo) ----
-  async function renderReviewsTab() {
+  // ---- Reviews: keep the form intact as live feedback arrives ----
+  function renderReviewList(reviews) {
+    const list = document.getElementById("reviewsList");
+    if (!list) return;
+    list.innerHTML = reviews.length ? reviews.map(r => {
+      const photo = reviewPhotoURL(r.photo_url);
+      return `<div class="review-item">
+        <div class="stars" aria-label="${Number(r.rating)} out of 5 stars">${starsMarkup(r.rating)}</div>
+        ${photo ? `<img src="${reviewEscape(photo)}" alt="Photo from ${reviewEscape(r.name)}'s review" class="review-photo" loading="lazy" />` : ""}
+        <p style="font-size:.9rem;color:rgba(74,44,29,.75);overflow-wrap:anywhere;white-space:pre-line;">${reviewEscape(r.comment || "")}</p>
+        <p class="review-name">${reviewEscape(r.name)}</p>
+      </div>`;
+    }).join("") : '<p style="color:rgba(74,44,29,.5);font-size:.9rem;">No reviews yet — be the first to share yours.</p>';
+    const rating = document.getElementById("productRating");
+    if (reviews.length) {
+      const avg = Math.round(reviews.reduce((sum,r)=>sum+Number(r.rating),0)/reviews.length*10)/10;
+      rating.textContent = `${stars(avg)} ${avg} (${reviews.length} reviews)`;
+    } else rating.textContent = "No reviews yet";
+  }
+
+  async function refreshReviews() {
+    if (!product) return;
+    const pid = product.id, request = ++reviewRequest;
+    try {
+      const rows = await loadReviewsForProduct(pid);
+      if (request !== reviewRequest || product?.id !== pid) return;
+      reviewRows = [...new Map(rows.map(r=>[r.id,r])).values()];
+      renderReviewList(reviewRows);
+    } catch (error) {
+      if (request !== reviewRequest || product?.id !== pid) return;
+      console.warn("Reviews unavailable", error.message);
+      if (!reviewRows.length) document.getElementById("reviewsList").textContent = "Reviews are temporarily unavailable. Please try again later.";
+    }
+  }
+
+  function buildReviewsForm() {
     const panel = document.getElementById("tab-reviews");
-    const reviews = await loadReviewsForProduct(product.id);
-
-    const listHtml = reviews.length
-      ? reviews
-          .map(
-            (r) => `
-        <div class="review-item">
-          <div class="stars">${starsMarkup(r.rating)}</div>
-          ${r.photo_url ? `<img src="${reviewEscape(r.photo_url)}" alt="Photo from ${reviewEscape(r.name)}'s review" class="review-photo" />` : ""}
-          <p style="font-size:.9rem;color:rgba(74,44,29,.75);">${reviewEscape(r.comment || "")}</p>
-          <p class="review-name">${reviewEscape(r.name)}</p>
-        </div>`
-          )
-          .join("")
-      : `<p style="color:rgba(74,44,29,.5);font-size:.9rem;">No reviews yet — be the first to share yours.</p>`;
-
     panel.innerHTML = `
-      <div id="reviewsList">${listHtml}</div>
+      <div id="reviewsList"><p>Loading reviews…</p></div>
       <div class="review-form-wrap">
         <h3 style="font-size:1.1rem;margin-bottom:14px;">Write a Review</h3>
-        <div id="reviewFormMsg" style="font-size:.85rem;margin-bottom:10px;"></div>
+        <div id="reviewFormMsg" role="status" style="font-size:.85rem;margin-bottom:10px;"></div>
         <form id="reviewForm">
           <div class="field">
             <label for="reviewName">Your Name</label>
-            <input class="input" id="reviewName" required />
+            <input class="input" id="reviewName" required minlength="2" maxlength="100" />
           </div>
           <div class="field">
             <label>Rating</label>
@@ -202,43 +225,51 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <div class="field">
             <label for="reviewComment">Your Review</label>
-            <textarea class="input" id="reviewComment" rows="3" required></textarea>
+            <textarea class="input" id="reviewComment" rows="3" required minlength="10" maxlength="2000"></textarea>
           </div>
-          <button type="submit" class="btn btn-gold" id="reviewSubmitBtn">Submit Review</button>
+          <button type="submit" class="btn btn-gold" id="reviewSubmitBtn">Publish Review</button>
         </form>
       </div>
     `;
-
     reviewFormRating = 5;
-    attachStarPicker("starPicker", (v) => (reviewFormRating = v));
-
-    document.getElementById("reviewForm").addEventListener("submit", async (e) => {
+    attachStarPicker("starPicker", v => { reviewFormRating = v; });
+    document.getElementById("reviewForm").addEventListener("submit", async e => {
       e.preventDefault();
+      const form = e.currentTarget, pid = product.id;
       const msgEl = document.getElementById("reviewFormMsg");
       const submitBtn = document.getElementById("reviewSubmitBtn");
+      if (submitBtn.disabled) return;
       const name = document.getElementById("reviewName").value.trim();
       const comment = document.getElementById("reviewComment").value.trim();
-      const photoFile = null;
-      if (!name || !comment) return;
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Submitting…";
-
-      const result = await submitReview({ productId: product.id, name, rating: reviewFormRating, comment, photoFile });
-
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Submit Review";
-
-      if (result.ok) {
-        msgEl.style.color = "#3f7d3f";
-        msgEl.textContent = "Thanks! Your review is awaiting approval and will appear here shortly.";
-        e.target.reset();
-      } else {
+      if (name.length < 2 || comment.length < 10) {
         msgEl.style.color = "#b23a2e";
-        msgEl.textContent =
-          result.reason === "offline"
-            ? "Reviews are temporarily unavailable — please check back later."
-            : "Something went wrong — please try again.";
+        msgEl.textContent = "Enter your name and a review of at least 10 characters.";
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Publishing…";
+      msgEl.textContent = "";
+      try {
+        const result = await submitReview({productId:pid,name,rating:reviewFormRating,comment});
+        if (product?.id !== pid) return;
+        if (result.ok) {
+          // Immediately display the saved database row, then reconcile with the live list.
+          ++reviewRequest;
+          reviewRows = [result.review, ...reviewRows.filter(r=>r.id!==result.review.id)];
+          renderReviewList(reviewRows);
+          msgEl.style.color = "#3f7d3f";
+          msgEl.textContent = "Thank you! Your review has been published.";
+          form.reset();
+          reviewFormRating = 5;
+          setStarPicker("starPicker", 5);
+          refreshReviews();
+        } else {
+          msgEl.style.color = "#b23a2e";
+          msgEl.textContent = "Your review could not be published. Please try again later.";
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Publish Review";
       }
     });
   }

@@ -66,3 +66,10 @@ Apply `sql/easypaisa-checkout.sql` once in the Supabase SQL Editor **after** the
 - No payment gateway or automatic payment reconciliation is included. JazzCash and card checkout choices are removed until supported.
 
 Run `npm run check:backend` after applying the migration to check the new read-only pricing RPC. Do not rerun older checkout or shipping migrations after this one, since they replace the same functions.
+
+
+## Instant customer reviews
+
+Run `sql/instant-reviews.sql` in the Supabase SQL Editor after the original reviews schema and production admin allowlist. Review any unpublished feedback first: this migration publishes all existing reviews, including previously pending ones. It replaces review policies so anyone may submit valid feedback, reviews are immediately public, nobody can edit them through the storefront or admin, and only allowlisted admins can delete. Product rating and count are maintained by a database trigger.
+
+The Customer Love section cycles through reviews from every product, newest first, repeating every five seconds. New reviews and deletions are refreshed from Supabase Realtime, with a 30-second fallback refresh. The Reviews admin page offers search, product and rating filters, and individual/bulk deletion. Public reviews are not automatically verified purchases.
