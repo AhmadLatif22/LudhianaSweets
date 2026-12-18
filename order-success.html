@@ -3,17 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Order Confirmed | Ludhiana Sweets</title>
-<meta name="description" content="Your Ludhiana Sweets order has been confirmed." />
+<title>Order Receipt | Ludhiana Sweets</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<meta name="description" content="Your private Ludhiana Sweets order receipt." />
 <link rel="canonical" href="https://ludhianasweets.com/order-success" />
-<meta property="og:title" content="Order Confirmed | Ludhiana Sweets" />
-<meta property="og:description" content="Your Ludhiana Sweets order has been confirmed." />
+<meta property="og:title" content="Order Receipt | Ludhiana Sweets" />
+<meta property="og:description" content="View your private Ludhiana Sweets order receipt." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="https://ludhianasweets.com/images/barfi-hero.jpg" />
 <meta property="og:locale" content="en_PK" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Order Confirmed | Ludhiana Sweets" />
-<meta name="twitter:description" content="Your Ludhiana Sweets order has been confirmed." />
+<meta name="twitter:title" content="Order Receipt | Ludhiana Sweets" />
+<meta name="twitter:description" content="View your private Ludhiana Sweets order receipt." />
 <meta name="twitter:image" content="https://ludhianasweets.com/images/barfi-hero.jpg" />
 <meta name="theme-color" content="#4A2C1D" />
 <link rel="icon" href="images/favicon.png" />
@@ -21,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/order-receipt.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to content</a>
@@ -52,24 +55,33 @@
   </header>
 <main id="main-content">
 
-<section class="section success-wrap">
-  <canvas id="confettiCanvas" style="position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none;"></canvas>
-  <svg class="check-circle" viewBox="0 0 80 80">
-    <circle id="checkCircle" cx="40" cy="40" r="36" fill="none" stroke="#C89B3C" stroke-width="4" />
-    <path id="checkMark" d="M24 42 L35 53 L57 29" fill="none" stroke="#4A2C1D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-  </svg>
-  <h1 id="successHeading">Order Confirmed!</h1>
-  <p style="color:rgba(74,44,29,.7);margin-top:8px;" id="successSubtitle">Thank you — your barfi is being prepared with love.</p>
-  <p id="whatsappNote" style="display:none;background:rgba(200,155,60,.12);border:1px solid rgba(200,155,60,.3);border-radius:12px;padding:14px 18px;margin-top:16px;font-size:.9rem;"></p>
-
-  <div class="order-info-box" id="orderInfoBox">
-    <div class="row"><span>Order Number</span><span class="value" id="oiOrderNumber">—</span></div>
+<section class="receipt-wrap" aria-labelledby="successHeading">
+  <div class="receipt-hero">
+    <div class="receipt-mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></div>
+    <div><p class="receipt-number" id="receiptNumber">Your order</p><h1 id="successHeading">Order received</h1><p id="successSubtitle">Loading your secure receipt…</p></div>
+    <span id="receiptStatus" class="receipt-badge" hidden></span>
   </div>
-
-  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-    <a href="shop.html" class="btn btn-outline">Continue Shopping</a>
-    <button class="btn btn-gold" id="downloadInvoiceBtn">⬇ Download Invoice</button>
+  <p id="receiptError" class="receipt-error" role="alert" hidden></p>
+  <div class="receipt-grid" id="receiptGrid" hidden>
+    <div class="receipt-main">
+      <section class="receipt-card" id="paymentCard">
+        <h2 id="paymentTitle">Payment</h2><p id="paymentMessage"></p>
+        <div id="qrPanel" hidden>
+          <div class="receipt-due"><span>Amount to pay</span><strong id="qrAmount"></strong></div>
+          <img class="merchant-qr" src="images/payments/easypaisa-qr.webp" width="1080" height="720" alt="Ludhiana Sweets official EasyPaisa payment QR. Merchant till 999136156." />
+          <a class="receipt-download-link" href="images/payments/easypaisa-qr.webp" download="Ludhiana-Sweets-EasyPaisa.webp">Save QR image</a>
+          <ol class="receipt-instructions"><li>Scan the QR with the EasyPaisa app (or save the image for use on your phone).</li><li>Check the merchant is Ludhiana Sweets and pay the exact amount shown.</li><li>Enter the transaction reference below so we can verify your payment.</li></ol>
+          <form id="referenceForm"><label for="paymentReference">Transaction reference / ID</label><div class="receipt-form-row"><input id="paymentReference" required maxlength="80" autocomplete="off" placeholder="Enter transaction ID" /><button type="submit" class="btn btn-primary" id="referenceSubmit">Submit reference</button></div></form>
+          <p id="referenceFeedback" role="status" aria-live="polite"></p>
+        </div>
+        <p id="whatsappNote" hidden></p>
+        <button type="button" class="receipt-download-link" id="refreshOrder">Refresh order status</button>
+      </section>
+      <section class="receipt-card"><h2>Order details</h2><div id="receiptDetails" class="receipt-details"></div></section>
+    </div>
+    <aside class="receipt-card receipt-summary"><details id="summaryDisclosure" open><summary><span>Order summary</span><strong id="receiptSummaryTotal">—</strong></summary><div id="orderInfoBox"></div></details></aside>
   </div>
+  <div class="receipt-actions"><a href="shop.html" class="btn btn-gold">Continue shopping</a><button class="btn btn-outline" id="downloadInvoiceBtn" disabled>Download receipt</button><p>Need help? <a href="contact.html">Contact us</a></p></div>
 </section>
 
 </main>
@@ -124,8 +136,6 @@
 <script src="js/cart.js"></script>
 <script src="js/main.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase-client.js"></script>
 <script src="js/order-success.js"></script>
 </body>
 </html>

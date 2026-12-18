@@ -6,6 +6,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
   const PER = 25;
   const TABS = [
     ["all", "All", () => true],
+    ["payment", "Payment pending", (o) => o.status === "pending_payment"],
     ["awaiting", "Awaiting confirmation", (o) => ["pending", "pending_whatsapp_confirmation"].includes(o.status)],
     ["toship", "To pack & ship", (o) => ["confirmed", "processing"].includes(o.status)],
     ["road", "Shipped", (o) => o.status === "out_for_delivery"],
@@ -16,7 +17,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
   const S = { tab: TABS.some((t) => t[0] === qs.get("status")) ? qs.get("status") : "all", q: qs.get("q") || "", pay: ["paid", "unpaid"].includes(qs.get("pay")) ? qs.get("pay") : "", when: "", sort: "new", page: 1, sel: new Set() };
   let drawerCtl = null, lastLoad = Date.now();
 
-  main.innerHTML = `<div class="page-head"><div><h1>Orders</h1><p>Confirm and pack orders, add courier tracking to ship them, and record cash collected.</p></div>
+  main.innerHTML = `<div class="page-head"><div><h1>Orders</h1><p>Confirm and pack orders, add courier tracking to ship them, and verify prepaid payments or record COD collected.</p></div>
     <div class="head-actions"><button class="btn" id="exportCsv">${icon("download")}Export CSV</button><button class="btn" id="refresh">${icon("refresh")}Refresh</button></div></div>
     <div id="notice"></div><div class="tabs" id="tabs" role="tablist"></div>
     <div class="toolbar"><div class="search">${icon("search")}<input class="input" id="q" placeholder="Search order no., customer, phone, city" aria-label="Search orders" value="${esc(S.q)}" /></div>
@@ -105,6 +106,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
     const primary = { confirmed: ["Confirm order", "confirmed"], processing: ["Start processing", "processing"], delivered: ["Mark delivered", "delivered"] };
     const mainAction = next.find((s) => primary[s]);
     const codDue = o.status === "delivered" && o.paymentMethod === "cod" && o.paymentStatus !== "paid";
+    const pendingPrepaid=o.status==="pending_payment"&&o.paymentMethod==="easypaisa"&&o.paymentStatus!=="paid";
     const phone = esc(c.phone || ""), wa = c.phone ? A.waLink(c.phone) : "";
     d.body.innerHTML = `
       ${canShip ? `<div class="sec"><h3>Shipping details</h3>
@@ -115,6 +117,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
         ${isShipped ? `<label class="muted" style="display:flex;gap:8px;align-items:center;font-size:.84rem;margin:2px 0 8px"><input type="checkbox" class="cb" id="dNotify" checked /> Email the customer the updated tracking details</label>` : ""}
         <div class="err" id="dErr" role="alert" hidden></div>
         <div class="steps"><button class="btn gold" data-go="out_for_delivery">${icon("truck")}${isShipped ? "Save shipping details" : "Mark as shipped &amp; email customer"}</button></div></div>` : ""}
+      ${pendingPrepaid ? `<div class="sec"><h3>Verify EasyPaisa payment</h3><p class="muted" style="font-size:.84rem">Check your merchant transaction history: confirm receipt of <b>${pkr(o.total)}</b> and match the transaction reference. A reference submitted by a customer is not proof of payment.</p><div class="field"><label for="verifyRef">Transaction reference</label><input class="input" id="verifyRef" maxlength="80" value="${esc(o.paymentReference||"")}" placeholder="Merchant transaction ID" /></div><button class="btn gold" id="verifyPrepaid">Verify payment &amp; confirm order</button></div>` : ""}
       ${next.length || codDue ? `<div class="sec"><h3>Next step</h3>
         <div class="steps">
           ${mainAction ? `<button class="btn primary" data-go="${mainAction}">${esc(primary[mainAction][0])}</button>` : ""}
@@ -127,14 +130,15 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
         <dt>Notes</dt><dd>${c.notes ? esc(c.notes) : '<span class="muted">None</span>'}</dd></dl>
         ${c.phone ? `<a class="btn sm mt" href="customers.html?q=${encodeURIComponent(A.digits(c.phone).slice(-10))}">Customer history</a>` : ""}</div>
       <div class="sec"><h3>Items</h3><div class="items">${o.items.map((i) => `<div class="it">${i.image ? `<img class="thumb" src="${esc(A.imgSrc(i.image))}" alt="" />` : `<div class="thumb empty">${icon("image")}</div>`}<div class="grow"><div class="strong">${esc(i.name)}</div><div class="sub muted">${esc(i.weight)} × ${num(i.quantity)} @ ${pkr(i.unitPrice)}</div></div><b>${pkr(Number(i.unitPrice) * Number(i.quantity))}</b></div>`).join("")}</div>
-        <div class="sum"><div><span>Subtotal</span><span>${pkr(o.subtotal)}</span></div><div><span>Shipping</span><span>${o.shipping ? pkr(o.shipping) : "Free"}</span></div><div class="tot"><span>Total</span><span>${pkr(o.total)}</span></div></div></div>
-      <div class="sec"><h3>Payment</h3><dl class="kv"><dt>Method</dt><dd>${esc(A.payMethod(o.paymentMethod))}</dd><dt>Status</dt><dd>${A.payBadge(o)}</dd></dl></div>
+        <div class="sum"><div><span>Subtotal</span><span>${pkr(o.subtotal)}</span></div>${o.couponDiscount?`<div><span>Coupon ${esc(o.couponCode||"")}</span><span>−${pkr(o.couponDiscount)}</span></div>`:""}<div><span>Shipping</span><span>${o.shipping ? pkr(o.shipping) : "Free"}</span></div><div class="tot"><span>Total</span><span>${pkr(o.total)}</span></div></div></div>
+      <div class="sec"><h3>Payment</h3><dl class="kv"><dt>Method</dt><dd>${esc(A.payMethod(o.paymentMethod))}</dd><dt>Status</dt><dd>${A.payBadge(o)}</dd>${o.paymentReference?`<dt>Reference</dt><dd>${esc(o.paymentReference)}</dd>`:""}${o.paymentVerifiedAt?`<dt>Verified</dt><dd>${esc(dateTime(o.paymentVerifiedAt))}</dd>`:""}</dl></div>
       ${!canShip && (o.courier || o.trackingNumber) ? `<div class="sec"><h3>Delivery</h3><dl class="kv"><dt>Courier</dt><dd>${esc(o.courier || "—")}</dd><dt>Tracking</dt><dd>${esc(o.trackingNumber || "—")}</dd>${o.trackingUrl ? `<dt>Link</dt><dd><a class="link" href="${esc(o.trackingUrl)}" target="_blank" rel="noopener">Track shipment</a></dd>` : ""}</dl></div>` : ""}
       <div class="sec"><h3>Timeline</h3><ul class="timeline" id="tl"><li><b>Loading…</b></li></ul></div>`;
     d.footer.innerHTML = `<button class="btn left" id="print">${icon("print")}Print invoice</button><button class="btn" data-x2>Close</button>`;
     A.$("[data-x2]", d.footer).onclick = () => d.close(); A.$("#print", d.footer).onclick = () => printInvoice(o);
     A.$("[data-copy]", d.body)?.addEventListener("click", () => navigator.clipboard?.writeText(`${c.fullName}\n${c.phone}\n${c.address}\n${c.city} ${c.postalCode || ""}`.trim()).then(() => A.toast("Address copied")));
     A.$$("[data-go]", d.body).forEach((b) => (b.onclick = () => act(o, b.dataset.go, b)));
+    A.$("#verifyPrepaid",d.body)?.addEventListener("click",e=>verifyPrepaid(o,e.currentTarget));
     A.$("#collect", d.body)?.addEventListener("click", (e) => collect(o, e.currentTarget));
     A.orders.events(o.id).then((ev) => {
       const tl = A.$("#tl", d.body); if (!tl) return;
@@ -143,7 +147,7 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
   }
   async function act(o, to, btn) {
     const extra = {}, err = A.$("#dErr", drawerCtl.body);
-    if (to === "cancelled" && !(await A.confirmBox({ title: `Cancel ${o.orderNumber}?`, message: "Reserved stock goes back to inventory and the customer is notified. This can’t be undone.", confirm: "Cancel order", danger: true }))) return;
+    if (to === "cancelled" && !(await A.confirmBox({ title: `Cancel ${o.orderNumber}?`, message: "Reserved stock goes back to inventory and the customer is notified. This can’t be undone. Any prepaid refund must be handled separately.", confirm: "Cancel order", danger: true }))) return;
     if (to === "out_for_delivery") {
       const f = (id) => A.$(id, drawerCtl.body)?.value.trim() || "";
       extra.courier = f("#dCourier"); extra.trackingNumber = f("#dTrack"); extra.trackingUrl = f("#dUrl");
@@ -154,6 +158,13 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
     btn.disabled = true;
     try { await A.orders.transition(o.orderNumber, to, extra); await refreshAfter(o.orderNumber, to === "out_for_delivery" ? (o.status === "out_for_delivery" ? "Shipping details saved" : "Order shipped. Customer emailed.") : `Order ${A.statusLabel(to).toLowerCase()}`); }
     catch (e) { btn.disabled = false; A.toast(e.message, "error"); }
+  }
+  async function verifyPrepaid(o,btn) {
+    const ref=A.$("#verifyRef",drawerCtl.body).value.trim();
+    if(!/^[A-Za-z0-9][A-Za-z0-9_/-]{2,79}$/.test(ref))return A.toast("Enter the merchant transaction reference.","error");
+    if(!(await A.confirmBox({title:"Confirm verified EasyPaisa payment?",message:`I checked the merchant statement and received ${pkr(o.total)} for ${o.orderNumber}, reference ${ref}. This will mark the order paid and confirmed.`,confirm:"Yes, verify payment"})))return;
+    btn.disabled=true;
+    try{await A.orders.verifyPrepaid(o.orderNumber,ref);await refreshAfter(o.orderNumber,"Payment verified and order confirmed");}catch(e){btn.disabled=false;A.toast(e.message,"error");}
   }
   async function collect(o, btn) {
     if (!(await A.confirmBox({ title: "Record cash collected?", message: `Confirm you received ${pkr(o.total)} in cash for ${o.orderNumber}.`, confirm: "Yes, collected" }))) return;
@@ -175,8 +186,8 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
       <div class="cols"><p><b>Shipped from</b><br>${esc(SHIPPER.name)}<br>${esc(SHIPPER.address)}<br>${esc(SHIPPER.phone)}</p>
       <p><b>Deliver to</b><br>${esc(c.fullName)}<br>${esc(c.phone)}<br>${esc(c.address)}<br>${esc([c.city, c.postalCode].filter(Boolean).join(" "))}</p>${shipment}</div>
       <table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)} <span class="muted">${esc(i.weight)}</span></td><td>${num(i.quantity)}</td><td>${pkr(Number(i.unitPrice) * Number(i.quantity))}</td></tr>`).join("")}</tbody></table>
-      <table class="tot" style="width:240px;margin-left:auto"><tr><td>Subtotal</td><td>${pkr(o.subtotal)}</td></tr><tr><td>Shipping</td><td>${o.shipping ? pkr(o.shipping) : "Free"}</td></tr><tr><td><b>Total</b></td><td><b>${pkr(o.total)}</b></td></tr></table>
-      <p class="muted">Payment: ${esc(A.payMethod(o.paymentMethod))} — ${o.paymentStatus === "paid" ? "Paid" : "Due on delivery"}</p><p class="muted">Thank you for shopping with ${esc(SHIPPER.name)}.</p>
+      <table class="tot" style="width:240px;margin-left:auto"><tr><td>Subtotal</td><td>${pkr(o.subtotal)}</td></tr>${o.couponDiscount?`<tr><td>Coupon discount</td><td>−${pkr(o.couponDiscount)}</td></tr>`:""}<tr><td>Shipping</td><td>${o.shipping ? pkr(o.shipping) : "Free"}</td></tr><tr><td><b>Total</b></td><td><b>${pkr(o.total)}</b></td></tr></table>
+      <p class="muted">Payment: ${esc(A.payMethod(o.paymentMethod))} — ${o.paymentStatus === "paid" ? "Paid" : o.paymentMethod==="easypaisa"?"Payment pending":"Due on delivery"}</p><p class="muted">Thank you for shopping with ${esc(SHIPPER.name)}.</p>
       <button onclick="print()">Print</button><script>onload=()=>setTimeout(print,300)<\/script></body></html>`);
     w.document.close();
   }
@@ -191,3 +202,4 @@ A.start({ page: "orders", title: "Orders" }, async (main) => {
   await load();
   if (qs.get("order")) openOrder(qs.get("order"));
 });
+

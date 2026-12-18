@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const format=n=>typeof formatPKR==='function'?formatPKR(n):`Rs ${Number(n).toLocaleString('en-PK')}`;
   const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shipping=200;
-  let method='cod';
+  let method='cod', prepaidAvailable=false;
   let sending=false;
   const idKey='ls_checkout_request_id';
   let currentQuote = null, currentQuoteKey = null, couponController;
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // The shared cart event refreshes the authoritative quote.
     }));
     document.getElementById('summarySubtotal').textContent=quote?format(quote.originalSubtotal):'—';
-    document.getElementById('summaryShipping').textContent=quote?format(quote.shipping):format(shipping);
+    document.getElementById('summaryShipping').textContent=quote?(quote.shipping?format(quote.shipping):'Free'):method==='cod'?format(shipping):'Free';
     document.getElementById('summaryAutoRow').hidden=!quote||!quote.automaticDiscount;
     document.getElementById('summaryCouponRow').hidden=!quote||!quote.couponDiscount;
     if(quote){
@@ -82,8 +82,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const {setPaymentExpanded}=initResponsiveCheckout(couponRoot);
   couponRoot.innerHTML = couponMarkup('checkout');
   couponController = connectCoupon(couponRoot.querySelector('.promo-entry'), quote=>{
-    currentQuote=quote; currentQuoteKey=quote?quoteKey():null; renderSummary(quote);
-  });
+    currentQuote=quote; currentQuoteKey=quote?quoteKey(method):null; renderSummary(quote);
+  },()=>method);
   let refreshScheduled = false;
   function refreshCheckout(event){
     if(event?.detail?.origin===couponRoot.querySelector('.promo-entry'))return;
@@ -96,19 +96,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('ls:coupon',refreshCheckout);
 
   function choose(methodName) {
-    if(methodName!=='cod'){displayError('Online payments are awaiting PayFast merchant activation. Please choose Cash on Delivery.');return;}
+    if(sending)return;
+    if(methodName!=='cod'&&!(methodName==='easypaisa'&&prepaidAvailable)){displayError('EasyPaisa is not available yet. Please choose Cash on Delivery.');return;}
+    const changed=method!==methodName;
     method=methodName;form.elements.paymentMethod.value=method;displayError('');
     options.forEach(opt=>{const active=opt.dataset.method===method;opt.classList.toggle('active',active);opt.setAttribute('aria-pressed',String(active));});
-    shippingOptions.forEach(opt=>opt.classList.toggle('active',opt.dataset.shippingType===method));
-    notice.textContent='Rs 200 delivery charge applies to Cash on Delivery. We will request confirmation on WhatsApp.';
-    renderSummary();
+    shippingOptions.forEach(opt=>opt.classList.toggle('active',opt.dataset.shippingType===(method==='cod'?'cod':'prepaid')));
+    notice.textContent=method==='cod'?'Rs 200 delivery charge applies to Cash on Delivery. We will request confirmation on WhatsApp.':'Free delivery. Scan the EasyPaisa QR after placing your order, then enter your transaction reference. Payment is verified by the store.';
+    if(changed)couponController.refresh();else renderSummary();
   }
   options.forEach(opt=>opt.addEventListener('click',()=>{
     choose(opt.dataset.method);
-    if(opt.dataset.method==='cod')setPaymentExpanded(false);
+    setPaymentExpanded(false);
   }));
   // The "Shipping Method" cards used to have no click handler at all, so Cash on Delivery looked unselectable.
-  shippingOptions.forEach(opt=>opt.addEventListener('click',()=>choose(opt.dataset.shippingType==='cod'?'cod':'prepaid')));
+  shippingOptions.forEach(opt=>opt.addEventListener('click',()=>choose(opt.dataset.shippingType==='cod'?'cod':'easypaisa')));
   document.querySelectorAll('.billing-option').forEach(opt=>opt.addEventListener('click',()=>{
     const radio=opt.querySelector('input[name="billingAddress"]');if(radio)radio.checked=true;
     document.querySelectorAll('.billing-option').forEach(x=>x.classList.toggle('active',x===opt));
@@ -139,8 +141,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }));
   async function submit(event){
     event.preventDefault();if(sending||!currentQuote||!validate())return;
-    const basket = quoteKey();
-    if (currentQuoteKey !== basket) {refreshCheckout();displayError('Your cart has changed. Please wait for prices to refresh.');return;}
+    const basket = quoteKey(method);
+    if (currentQuoteKey !== basket || currentQuote.paymentMethod!==method) {refreshCheckout();displayError('Your cart has changed. Please wait for prices to refresh.');return;}
     const quoted = currentQuote;
     if(sessionStorage.getItem(fingerprintKey)!==basket||!sessionStorage.getItem(idKey)){
       const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
@@ -149,7 +151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       sessionStorage.setItem(idKey, [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-'));
       sessionStorage.setItem(fingerprintKey,basket);
     }
-    sending=true;renderSummary();couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=true);displayError('');
+    sending=true;[...options,...shippingOptions].forEach(el=>el.disabled=true);renderSummary();couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=true);displayError('');
     const val=name=>(form.elements[name]?.value || '').trim();
     const customer={firstName:val('firstName'),lastName:val('lastName'),fullName:`${val('firstName')} ${val('lastName')}`,email:val('email'),phone:val('phone'),address:val('address'),city:val('city'),country:'Pakistan',postalCode:val('postalCode'),notes:val('notes')};
     const different=form.querySelector('input[name="billingAddress"]:checked')?.value==='different';
@@ -167,7 +169,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.location.assign(`order-success.html#${hash}`);
     } catch(e){
       displayError(e.name==='AbortError'?'The server took too long to respond. Please check your connection and try again.':(e.message||'Connection error. Please retry.'));
-      sending=false;couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=false);couponController.refresh();
+      sending=false;[...options,...shippingOptions].forEach(el=>el.disabled=(el.dataset.method||el.dataset.shippingType)!=='cod'&&!prepaidAvailable);couponRoot.querySelectorAll('input,button').forEach(el=>el.disabled=false);couponController.refresh();
     } finally {clearTimeout(timer);}
   }
   form.addEventListener('submit',submit);
@@ -176,13 +178,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     const response=await fetch('/api/payment-options');
     if(!response.ok)throw new Error();
-    await response.json();
-    for(const opt of options) if(opt.dataset.method!=='cod'){
-      opt.classList.add('payment-unavailable');opt.disabled=true;opt.setAttribute('aria-disabled','true');
-      const text=opt.querySelector('.payment-option-info span');if(text)text.textContent='Coming soon · PayFast activation pending';
+    const config=await response.json();
+    prepaidAvailable=config.easypaisa===true;
+    for(const opt of [...options,...shippingOptions]) {
+      if((opt.dataset.method||opt.dataset.shippingType)==='cod')continue;
+      opt.classList.toggle('payment-unavailable',!prepaidAvailable);
+      opt.disabled=!prepaidAvailable||sending;
+      opt.setAttribute('aria-disabled',String(!prepaidAvailable));
     }
-  }catch{ // Fail closed: the server only accepts COD; no simulated prepaid orders.
-    for(const opt of [...options,...shippingOptions]) if((opt.dataset.method||opt.dataset.shippingType)!=='cod')opt.disabled=true;
-  }
+    document.getElementById('prepaidShippingLabel').textContent=prepaidAvailable?'Free delivery with EasyPaisa':'Online payment not available yet';
+    document.getElementById('prepaidShippingPrice').textContent=prepaidAvailable?'Free':'Unavailable';
+    document.getElementById('easypaisaLabel').textContent=prepaidAvailable?'Scan QR after placing your order · Free delivery':'Temporarily unavailable';
+  }catch{prepaidAvailable=false;}
 });
-

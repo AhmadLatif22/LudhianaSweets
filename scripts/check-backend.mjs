@@ -31,7 +31,19 @@ if(sample?.length){
   const quote=await check('Checkout quote without coupon',()=>supabase.rpc('store_quote',{p_items:[{productId:row.product_id,weight:row.weight,quantity:1}],p_coupon:null}));
   if(quote&&(!Array.isArray(quote.items)||!Number.isSafeInteger(quote.total))){failures++;console.error('Checkout quote returned an unexpected result.');}
 }else if(sample){console.log('No in-stock products: quote test skipped.');}
+const {data:prepaid,error:prepaidError}=await supabase.rpc('store_prepaid_available').abortSignal(AbortSignal.timeout(10000));
+if(prepaidError||prepaid!==true){
+  console.log('EasyPaisa: not activated. Run sql/easypaisa-checkout.sql.');
+}else{
+  console.log('EasyPaisa payment migration: OK');
+  if(sample?.length){
+    const row=sample[0];
+    const online=await check('EasyPaisa checkout quote',()=>supabase.rpc('store_quote',{p_items:[{productId:row.product_id,weight:row.weight,quantity:1}],p_coupon:null,p_payment_method:'easypaisa'}));
+    if(online&&(online.shipping!==0||online.paymentMethod!=='easypaisa'||online.total!==online.subtotal-online.couponDiscount)){failures++;console.error('EasyPaisa quote returned incorrect pricing.');}
+  }
+}
 if(failures){
   console.error('Backend check failed. Verify project URL/key, then run sql/checkout-diagnostics.sql in Supabase if a schema check failed.');
   process.exitCode=1;
 }else console.log('Backend checks completed successfully.');
+

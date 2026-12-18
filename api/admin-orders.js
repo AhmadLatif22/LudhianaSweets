@@ -13,6 +13,16 @@ export default async function handler(req,res) {
       return response(res,200,{orders:(data || []).map(({checkout_token,idempotency_key,...row})=>row)});
     }
     const {orderNumber,status,courier,trackingNumber,trackingUrl,action,notify}=req.body || {};
+    if(action==='verify_prepaid'){
+      const reference=req.body?.reference;
+      if(typeof orderNumber!=='string'||typeof reference!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_/-]{2,79}$/.test(reference.trim()))return response(res,400,{error:'Enter a valid transaction reference.'});
+      const {data,error}=await db.rpc('store_verify_prepaid',{p_number:orderNumber,p_reference:reference.trim()});
+      if(error)return response(res,409,{error:error.code==='23505'?'This transaction reference has already been verified for another order.':'Payment could not be verified. Check the order and try again.'});
+      if(!data)return response(res,409,{error:'Only pending unpaid EasyPaisa orders can be verified.'});
+      const {data:order}=await db.from('orders').select('*').eq('order_number',orderNumber).single();
+      if(order)try{await sendOrderEmail(order,'Payment verified — '+orderNumber,'Your EasyPaisa payment has been verified. Your order is confirmed.');}catch(e){console.error('Payment email failed:',e.message);}
+      return response(res,200,{ok:true});
+    }
     if (action==='collect_cod') {
       if(typeof orderNumber!=='string')return response(res,400,{error:'Invalid order number'});
       const {data,error}=await db.rpc('store_collect_cod',{p_number:orderNumber});
@@ -46,4 +56,5 @@ export default async function handler(req,res) {
     return response(res,200,{ok:true});
   } catch(e) {console.error('Admin orders:',e.message);return response(res,503,adminBackendFailure(e,'Order service'));}
 }
+
 

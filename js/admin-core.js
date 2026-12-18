@@ -69,6 +69,7 @@ const A = (() => {
 
   /* ---------- order status model (mirrors store_transition_order in SQL) ---------- */
   const STATUS = {
+    pending_payment: { l: "Payment pending", t: "warn" },
     pending: { l: "Awaiting confirmation", t: "warn" },
     pending_whatsapp_confirmation: { l: "Awaiting WhatsApp", t: "warn" },
     confirmed: { l: "Confirmed", t: "info" },
@@ -78,6 +79,7 @@ const A = (() => {
     cancelled: { l: "Cancelled", t: "bad" }
   };
   const NEXT = {
+    pending_payment: ["cancelled"],
     pending: ["confirmed", "cancelled"], pending_whatsapp_confirmation: ["confirmed", "cancelled"],
     confirmed: ["processing", "out_for_delivery", "cancelled"], processing: ["out_for_delivery", "cancelled"],
     out_for_delivery: ["delivered", "cancelled"], delivered: [], cancelled: []
@@ -85,7 +87,7 @@ const A = (() => {
   const statusLabel = (s) => STATUS[s]?.l || String(s || "").replace(/_/g, " ");
   const statusBadge = (s) => `<span class="badge b-${STATUS[s]?.t || "neutral"}">${esc(statusLabel(s))}</span>`;
   const payBadge = (o) => o.paymentStatus === "paid" ? '<span class="badge b-ok">Paid</span>' : o.status === "cancelled" ? '<span class="badge b-neutral">Not collected</span>' : '<span class="badge b-warn">Unpaid</span>';
-  const payMethod = (m) => ({ cod: "Cash on delivery", easypaisa: "Easypaisa", jazzcash: "JazzCash", card: "Card" }[m] || String(m || "—").toUpperCase());
+  const payMethod = (m) => ({ cod: "Cash on delivery", easypaisa: "EasyPaisa QR", jazzcash: "JazzCash", card: "Card" }[m] || String(m || "—").toUpperCase());
   const isOpen = (s) => !["delivered", "cancelled"].includes(s);
 
   /* ---------- settings (stored in this browser only) ---------- */
@@ -164,6 +166,7 @@ const A = (() => {
   const ORDER_LIMIT = 300; // /api/admin-orders returns the newest 300
   const normOrder = (r) => ({
     id: r.id, orderNumber: r.order_number, items: r.items || [], customer: r.customer || {}, paymentMethod: r.payment_method,
+    paymentReference:r.payment_reference, paymentVerifiedAt:r.payment_verified_at, couponDiscount:Number(r.coupon_discount)||0, couponCode:r.coupon_code,
     paymentStatus: r.payment_status || "unpaid", subtotal: Number(r.subtotal) || 0, shipping: Number(r.shipping) || 0, total: Number(r.total) || 0,
     status: r.status, createdAt: r.created_at, updatedAt: r.updated_at, ts: new Date(r.created_at).getTime(),
     trackingNumber: r.tracking_number, trackingUrl: r.tracking_url, courier: r.courier, estimatedDelivery: r.estimated_delivery
@@ -172,6 +175,7 @@ const A = (() => {
     list: [], truncated: false,
     async load() { const r = await api("/api/admin-orders"); const rows = r.orders || []; orders.list = rows.map(normOrder); orders.truncated = rows.length >= ORDER_LIMIT; return orders.list; },
     async transition(orderNumber, status, extra = {}) { await api("/api/admin-orders", { method: "PATCH", body: JSON.stringify({ orderNumber, status, ...extra }) }); },
+    async verifyPrepaid(orderNumber,reference) { await api("/api/admin-orders", { method:"PATCH", body:JSON.stringify({orderNumber,reference,action:"verify_prepaid"}) }); },
     async collectCod(orderNumber) { await api("/api/admin-orders", { method: "PATCH", body: JSON.stringify({ orderNumber, action: "collect_cod" }) }); },
     async events(orderId) { const { data, error } = await supabaseClient.from("order_events").select("from_status,to_status,note,created_at").eq("order_id", orderId).order("created_at", { ascending: true }); if (error) throw Error(error.message); return data || []; }
   };
@@ -224,7 +228,7 @@ const A = (() => {
   async function refreshBadges() {
     try {
       const [o, r] = await Promise.all([
-        supabaseClient.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "pending_whatsapp_confirmation"]),
+        supabaseClient.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "pending_whatsapp_confirmation", "pending_payment"]),
         supabaseClient.from("reviews").select("id", { count: "exact", head: true }).eq("approved", false)
       ]);
       setBadge("orders", o.count || 0); setBadge("reviews", r.count || 0);
@@ -271,4 +275,5 @@ const A = (() => {
     store, lowStockLimit, toast, confirmBox, drawer, csv, guard, signOut, api, ORDER_LIMIT, orders, catalog, stockBadge, uploadProductImage, setBadge, refreshBadges, errorPanel, start, user: null };
   return A;
 })();
+
 

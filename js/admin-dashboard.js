@@ -33,6 +33,7 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
 
     /* work queue (all loaded orders, not just the range) */
     const awaiting = orders.filter((o) => ["pending", "pending_whatsapp_confirmation"].includes(o.status));
+    const pendingPrepaid=orders.filter(o=>o.status==="pending_payment");
     const toShip = orders.filter((o) => ["confirmed", "processing"].includes(o.status));
     const codDue = orders.filter((o) => o.status === "delivered" && o.paymentMethod === "cod" && o.paymentStatus !== "paid");
     const codSum = codDue.reduce((s, o) => s + o.total, 0);
@@ -45,9 +46,9 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
     cur.filter((o) => o.status !== "cancelled").forEach((o) => { const x = byDay.get(A.dayKey(o.ts)); if (x) { x.sales += o.total; x.count++; } });
 
     /* status split */
-    const order = ["pending_whatsapp_confirmation", "pending", "confirmed", "processing", "out_for_delivery", "delivered", "cancelled"];
-    const colors = { pending_whatsapp_confirmation: "#D99A22", pending: "#E7B955", confirmed: "#4F7FBF", processing: "#2F5F9A", out_for_delivery: "#C89B3C", delivered: "#2E9460", cancelled: "#C4574B" };
-    const tab = { pending_whatsapp_confirmation: "awaiting", pending: "awaiting", confirmed: "toship", processing: "toship", out_for_delivery: "road", delivered: "delivered", cancelled: "cancelled" };
+    const order = ["pending_payment", "pending_whatsapp_confirmation", "pending", "confirmed", "processing", "out_for_delivery", "delivered", "cancelled"];
+    const colors = { pending_payment:"#AD762E", pending_whatsapp_confirmation: "#D99A22", pending: "#E7B955", confirmed: "#4F7FBF", processing: "#2F5F9A", out_for_delivery: "#C89B3C", delivered: "#2E9460", cancelled: "#C4574B" };
+    const tab = { pending_payment:"payment", pending_whatsapp_confirmation: "awaiting", pending: "awaiting", confirmed: "toship", processing: "toship", out_for_delivery: "road", delivered: "delivered", cancelled: "cancelled" };
     const split = order.map((s) => ({ s, n: cur.filter((o) => o.status === s).length })).filter((x) => x.n);
 
     /* top products */
@@ -66,13 +67,14 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
     ${!curOk ? `<div class="note warn">${icon("alert")}<span>Only the newest ${A.ORDER_LIMIT} orders are loaded, so figures for this period may be incomplete.</span></div>` : ""}
     <div class="grid g4 mb">
       ${tile("orders.html?status=awaiting", "warn", "clock", awaiting.length, "Awaiting confirmation")}
+      ${tile("orders.html?status=payment", "warn", "cash", pendingPrepaid.length, "Payment pending")}
       ${tile("orders.html?status=toship", "info", "box", toShip.length, "To pack &amp; ship")}
       ${tile("orders.html?status=delivered&pay=unpaid", "gold", "cash", pkr(codSum), `COD to collect (${codDue.length})`)}
       ${tile("inventory.html?stock=low", lowVariants.length ? "bad" : "ok", "layers", lowVariants.length, "Low or out-of-stock sizes")}
     </div>
     <div class="grid g4 mb">
       <div class="card kpi"><div class="k-l">Sales</div><div class="k-v">${pkr(c.sales)}</div><div class="k-d">${delta(c.sales, p.sales, prevOk && curOk)} vs previous ${range} days</div></div>
-      <div class="card kpi"><div class="k-l">Cash collected</div><div class="k-v">${pkr(c.collected)}</div><div class="k-d">${c.sales ? Math.round((c.collected / c.sales) * 100) : 0}% of sales paid</div></div>
+      <div class="card kpi"><div class="k-l">Payments collected</div><div class="k-v">${pkr(c.collected)}</div><div class="k-d">${c.sales ? Math.round((c.collected / c.sales) * 100) : 0}% of sales paid</div></div>
       <div class="card kpi"><div class="k-l">Orders</div><div class="k-v">${num(c.count)}</div><div class="k-d">${delta(c.count, p.count, prevOk && curOk)} ${c.cancelled ? `${c.cancelled} cancelled` : "none cancelled"}</div></div>
       <div class="card kpi"><div class="k-l">Average order</div><div class="k-v">${pkr(c.aov)}</div><div class="k-d">${num(c.units)} items sold</div></div>
     </div>
@@ -119,3 +121,4 @@ A.start({ page: "dashboard", title: "Overview" }, async (main) => {
   }
   draw();
 });
+

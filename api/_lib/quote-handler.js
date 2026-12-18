@@ -7,10 +7,12 @@ export function createQuoteHandler({db,allowMethod,response,logger=console}) {
   const unavailable=res=>fail(res,503,'PRICING_UNAVAILABLE','Prices could not be verified. Please try again.');
   return async function handler(req,res){
     if(!allowMethod(req,res))return;
-    let items,code;
+    let items,code,method;
     try {
       const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
       items=cleanItems(body?.items);
+      method=body?.paymentMethod??'cod';
+      if(!['cod','easypaisa'].includes(method))return fail(res,400,'INVALID_PAYMENT_METHOD','Select an available payment method.');
       if(body?.couponCode!=null&&typeof body.couponCode!=='string')
         return fail(res,400,'INVALID_COUPON','Enter a valid coupon code.');
       code=(body?.couponCode||'').trim().toUpperCase();
@@ -20,7 +22,7 @@ export function createQuoteHandler({db,allowMethod,response,logger=console}) {
       return fail(res,400,'INVALID_CART','One or more cart items are invalid. Remove and re-add the item, then try again.');
     }
     try {
-      const {data,error}=await db().rpc('store_quote',{p_items:items,p_coupon:code||null});
+      const {data,error}=await db().rpc('store_quote',{p_items:items,p_coupon:code||null,...(method==='cod'?{}:{p_payment_method:method})});
       if(error){
         const message=error.message||'';
         if(/INVALID_COUPON/.test(message))return fail(res,400,'INVALID_COUPON','This coupon is invalid or inactive.');
@@ -33,11 +35,11 @@ export function createQuoteHandler({db,allowMethod,response,logger=console}) {
           return fail(res,503,'PRICING_SETUP_REQUIRED','Checkout pricing is temporarily unavailable. Please try again later.');
         return unavailable(res);
       }
-      if(!data||!Array.isArray(data.items)||!Number.isSafeInteger(data.total)){
+      if(!data||!Array.isArray(data.items)||!Number.isSafeInteger(data.total)||data.total<0||(method==='easypaisa'&&(data.shipping!==0||data.paymentMethod!==method))){
         logger.error('Cart pricing returned an unexpected response');
         return unavailable(res);
       }
-      return response(res,200,data);
+      return response(res,200,{...data,paymentMethod:method});
     } catch(error) {
       logger.error('Cart pricing request failed:',error.message);
       if(/database is not configured/.test(error.message))
@@ -46,3 +48,4 @@ export function createQuoteHandler({db,allowMethod,response,logger=console}) {
     }
   };
 }
+

@@ -4,16 +4,16 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Checkout | Ludhiana Sweets</title>
-<meta name="description" content="Complete your Ludhiana Sweets order — Visa, MasterCard, JazzCash, EasyPaisa, and Cash on Delivery accepted." />
+<meta name="description" content="Complete your Ludhiana Sweets order — EasyPaisa QR and Cash on Delivery." />
 <link rel="canonical" href="https://ludhianasweets.com/checkout" />
 <meta property="og:title" content="Checkout | Ludhiana Sweets" />
-<meta property="og:description" content="Complete your Ludhiana Sweets order — Visa, MasterCard, JazzCash, EasyPaisa, and Cash on Delivery accepted." />
+<meta property="og:description" content="Complete your Ludhiana Sweets order — EasyPaisa QR and Cash on Delivery." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="https://ludhianasweets.com/images/barfi-hero.jpg" />
 <meta property="og:locale" content="en_PK" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Checkout | Ludhiana Sweets" />
-<meta name="twitter:description" content="Complete your Ludhiana Sweets order — Visa, MasterCard, JazzCash, EasyPaisa, and Cash on Delivery accepted." />
+<meta name="twitter:description" content="Complete your Ludhiana Sweets order — EasyPaisa QR and Cash on Delivery." />
 <meta name="twitter:image" content="https://ludhianasweets.com/images/barfi-hero.jpg" />
 <meta name="theme-color" content="#4A2C1D" />
 <link rel="icon" href="images/favicon.png" />
@@ -447,12 +447,12 @@
 
         <div class="shipping-option-info">
           <strong>Prepaid Order</strong>
-          <span>Card, JazzCash or EasyPaisa · Coming soon</span>
+          <span id="prepaidShippingLabel">Checking availability…</span>
         </div>
 
         <div class="shipping-price">
-          <strong>Soon</strong>
-          <small>Not available yet</small>
+          <strong id="prepaidShippingPrice">—</strong>
+          <small>Shipping</small>
         </div>
       </button>
 
@@ -464,7 +464,7 @@
   <div class="checkout-section checkout-payment-section" id="checkoutPaymentSection" data-expanded="true">
     <div class="checkout-section-heading">
       <h2>Payment</h2>
-      <p>All transactions are secure and encrypted.</p>
+      <p>Choose how you would like to pay.</p>
     </div>
 
     <input
@@ -475,55 +475,6 @@
     />
 
     <div class="checkout-payment-list" id="checkoutPaymentOptions">
-
-      <!-- CARD -->
-      <button
-        type="button"
-        class="checkout-payment-option"
-        data-method="card" disabled aria-disabled="true"
-      >
-        <div class="checkout-radio">
-          <span></span>
-        </div>
-
-        <div class="payment-option-info">
-          <strong>Debit / Credit Card</strong>
-          <span>Visa &amp; MasterCard · Coming soon</span>
-        </div>
-
-        <div class="payment-brands">
-          <span class="payment-brand visa">VISA</span>
-          <span class="payment-brand mastercard">
-            <i></i><i></i>
-          </span>
-        </div>
-      </button>
-
-
-      <!-- JAZZCASH -->
-<button
-  type="button"
-  class="checkout-payment-option"
-  data-method="jazzcash" disabled aria-disabled="true"
->
-  <div class="checkout-radio">
-    <span></span>
-  </div>
-
-  <div class="payment-option-info">
-    <strong>JazzCash</strong>
-    <span>Coming soon · PayFast activation pending</span>
-  </div>
-
-  <div class="payment-brands">
-    <img
-      src="images/jazzcash.png"
-      alt="JazzCash"
-      class="payment-logo jazzcash-logo"
-    />
-  </div>
-</button>
-
 
 <!-- EASYPAISA -->
 <button
@@ -536,8 +487,8 @@
   </div>
 
   <div class="payment-option-info">
-    <strong>EasyPaisa</strong>
-    <span>Coming soon · PayFast activation pending</span>
+    <strong>EasyPaisa QR</strong>
+    <span id="easypaisaLabel">Checking availability…</span>
   </div>
 
   <div class="payment-brands">
@@ -792,3 +743,4 @@
 <script src="js/checkout.js"></script>
 </body>
 </html>
+

@@ -53,3 +53,16 @@ Apply database migrations manually in the Supabase SQL Editor. Do not rerun the 
 ```bash
 npm test
 ```
+
+
+## EasyPaisa QR / prepaid orders
+
+Apply `sql/easypaisa-checkout.sql` once in the Supabase SQL Editor **after** the existing discounts and shipping migrations. The website will keep EasyPaisa disabled until the new database functions are installed. The original merchant QR is in `images/payments/easypaisa-qr.webp`. Confirm it belongs to the production merchant account before enabling payment.
+
+- COD: Rs 200 shipping, the existing WhatsApp confirmation workflow.
+- EasyPaisa QR: Rs 0 shipping. The customer receives a private order receipt with the payable amount and QR, then can submit a transaction reference. This does not mark the order paid.
+- Admin > Orders > Payment pending: compare the order amount and transaction reference with the actual merchant statement; then use **Verify payment & confirm order**. Until then the order cannot be dispatched. Zero-total prepaid orders (after discounts) require no payment.
+- Pending prepaid orders reserve stock. Cancel abandoned orders to release that stock. Any refund for a cancelled paid order is a separate manual operation.
+- No payment gateway or automatic payment reconciliation is included. JazzCash and card checkout choices are removed until supported.
+
+Run `npm run check:backend` after applying the migration to check the new read-only pricing RPC. Do not rerun older checkout or shipping migrations after this one, since they replace the same functions.

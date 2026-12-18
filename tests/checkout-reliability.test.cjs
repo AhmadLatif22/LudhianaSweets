@@ -150,5 +150,7 @@ test('mobile and tablet checkout relocate the same coupon and expand only on dem
   media.matches=true;media.change();
   assert.equal(coupon.parentElement,nodes.checkoutPromoMobile);
   assert.equal(nodes.checkoutPaymentSection.dataset.expanded,'false');
-  for(const method of ['card','jazzcash','easypaisa'])assert.match(html,new RegExp('data-method="'+method+'" disabled aria-disabled="true"'));
+  assert.match(html,/data-method="easypaisa" disabled aria-disabled="true"/);
+  assert.doesNotMatch(html,/data-method="(?:card|jazzcash)"/);
 });
+

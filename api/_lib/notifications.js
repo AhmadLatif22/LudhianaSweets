@@ -5,7 +5,7 @@ export function orderTrackLink(order) {
   const origin = process.env.SITE_URL;
   if (!origin) return null;
   const hash = new URLSearchParams({order: order.order_number, token: order.checkout_token});
-  return `${origin.replace(/\/$/,'')}/track-order.html#${hash}`;
+  return `${origin.replace(/\/$/,'')}/order-success.html#${hash}`;
 }
 async function sendHtml(order, subject, html) {
   const key = process.env.RESEND_API_KEY, from = process.env.RESEND_FROM_EMAIL;
@@ -185,4 +185,5 @@ export async function sendWhatsApp(order) {
     messageId
   };
 }
+
 

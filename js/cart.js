@@ -15,13 +15,13 @@ function setCoupon(code, notify = true) {
 function escapeCart(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function quoteKey() {
-  return JSON.stringify([getCart().map(({productId,weight,quantity}) => ({productId,weight,quantity})), getCoupon()]);
+function quoteKey(paymentMethod = "cod") {
+  return JSON.stringify([getCart().map(({productId,weight,quantity}) => ({productId,weight,quantity})), getCoupon(), paymentMethod]);
 }
 class CartQuoteError extends Error {
   constructor(message, code = "PRICING_UNAVAILABLE") { super(message); this.code = code; }
 }
-async function requestCartQuote(code = getCoupon()) {
+async function requestCartQuote(code = getCoupon(), paymentMethod = "cod") {
   const items = getCart().map(({productId,weight,quantity}) => ({productId,weight,quantity}));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -29,7 +29,7 @@ async function requestCartQuote(code = getCoupon()) {
   try {
     response = await fetch("/api/quote", {
       method:"POST", headers:{"Content-Type":"application/json"}, signal:controller.signal,
-      body:JSON.stringify({items,couponCode:code})
+      body:JSON.stringify({items,couponCode:code,paymentMethod})
     });
   } catch (e) { throw new CartQuoteError("Could not verify prices. Please try again."); }
   finally { clearTimeout(timeout); }
@@ -56,7 +56,7 @@ function couponMarkup(prefix) {
 }
 /* Shared UI. A failed/expired coupon cannot silently be used for checkout.
    Quotes are authoritative only for the basket snapshot that requested them. */
-function connectCoupon(root, onQuote) {
+function connectCoupon(root, onQuote, getPaymentMethod = () => "cod") {
   const input = root.querySelector("input"), apply = root.querySelector("[data-promo-apply]");
   const remove = root.querySelector("[data-promo-remove]"), message = root.querySelector("[data-promo-message]");
   const status = root.nextElementSibling;
@@ -79,14 +79,15 @@ function connectCoupon(root, onQuote) {
     }
     if (!commit) { input.value = candidate; remove.hidden = !getCoupon(); }
     const version = ++generation;
-    let before = quoteKey(), removedExpiredCoupon = false;
-    const relevant = () => version === generation && before === quoteKey() && root.isConnected;
+    const paymentMethod = getPaymentMethod();
+    let before = quoteKey(paymentMethod), removedExpiredCoupon = false;
+    const relevant = () => version === generation && before === quoteKey(getPaymentMethod()) && root.isConnected;
     onQuote(null);
     apply.disabled = true;
     pricing("Verifying prices…");
     feedback(commit&&candidate?"Checking coupon…":"");
     try {
-      const quote = await requestCartQuote(candidate);
+      const quote = await requestCartQuote(candidate,paymentMethod);
       if (!relevant()) return;
       if (commit && candidate !== getCoupon()) setCoupon(quote.couponCode || "");
       input.value = getCoupon();
@@ -102,16 +103,16 @@ function connectCoupon(root, onQuote) {
         feedback(error.message || "This coupon is invalid or inactive.", true);
         let saved = getCoupon();
         if (saved === candidate) {
-          setCoupon("",false);removedExpiredCoupon=true;before=quoteKey();saved="";remove.hidden=true;
+          setCoupon("",false);removedExpiredCoupon=true;before=quoteKey(paymentMethod);saved="";remove.hidden=true;
         }
         try {
           let fallback;
-          try {fallback=await requestCartQuote(saved);}
+          try {fallback=await requestCartQuote(saved,paymentMethod);}
           catch (fallbackError) {
             if (!saved || !isInvalidCoupon(fallbackError)) throw fallbackError;
             if (!relevant()) return;
-            setCoupon("",false);removedExpiredCoupon=true;before=quoteKey();remove.hidden=true;
-            fallback=await requestCartQuote("");
+            setCoupon("",false);removedExpiredCoupon=true;before=quoteKey(paymentMethod);remove.hidden=true;
+            fallback=await requestCartQuote("",paymentMethod);
           }
           if (!relevant()) return;
           onQuote(fallback);pricing("");remove.hidden=!getCoupon();
@@ -333,4 +334,5 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("cartCloseBtn")?.addEventListener("click", closeCart);
   window.addEventListener("storage", e => { if (e.key === CART_KEY || e.key === COUPON_KEY) { renderCartDrawer(); updateCartCount(); document.dispatchEvent(new Event("ls:cart")); } });
 });
+
 
